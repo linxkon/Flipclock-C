@@ -1,0 +1,16 @@
+node_modules/
+.vite/
+coverage/
+playwright-report/
+test-results/
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.flipclock
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db

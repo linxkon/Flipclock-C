@@ -1,0 +1,35 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { pack, unpack } from '../src/album/backup.js'
+
+const source = {
+  settings: { photoScale: 61, weatherEnabled: false, placeX: 0.13 },
+  quality: 2,
+  prefs: { period: 8, unit: 60, current: 'b', play: false, points: { b: [25, 78] } },
+  items: ['a', 'b'].map((id) => ({ id, blob: new Blob(['photo-' + id], { type: 'image/jpeg' }) })),
+  scenes: { a: { preset: 'rain' }, b: { preset: 'fire', strength: 0, particleSize: 125, zoom: false } },
+}
+test('backup round trip preserves ordering, focal points and zero values; regenerates IDs', async () => {
+  const restored = await unpack(await pack(source), source.settings)
+  const { prefs, settings, scenes, items } = restored
+  assert.equal(await items[0].blob.text(), 'photo-a')
+  assert.equal(await items[1].blob.text(), 'photo-b')
+  assert.notEqual(prefs.current, 'b')
+  assert.equal(prefs.current, items[1].id)
+  assert.deepEqual(prefs.points[prefs.current], [25, 78])
+  assert.equal(scenes[prefs.current].strength, 0)
+  assert.equal(scenes[prefs.current].zoom, false)
+  assert.deepEqual(settings, source.settings)
+})
+test('truncation, substitutions, invalid settings and trailing data fail validation', async () => {
+  const file = await pack(source)
+  for (const bad of [
+    file.slice(0, -1),
+    new Blob([file.slice(0, -1), 'x']),
+    new Blob([file, 'x']),
+    await pack({ ...source, settings: { photoScale: 101 } }),
+    await pack({ ...source, scenes: { a: { preset: 'unexpected' } } }),
+  ]) {
+    await assert.rejects(unpack(bad, source.settings))
+  }
+})

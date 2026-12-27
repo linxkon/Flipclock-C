@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <title>折时 · 翻页时钟 V5.6</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23242425'/%3E%3Cpath fill='white' d='M7 9l6-3v20H9V11l-2 1zm10 0 6-3v20h-4V11l-2 1z'/%3E%3Cpath stroke='black' d='M0 16h32'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <!-- Single-stroke silhouettes designed on a 114 × 200 grid. -->
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      style="position: absolute"
+      aria-hidden="true"
+    >
+      <defs fill-rule="evenodd">
+        <path
+          id="d0"
+          d="M57 0C13 0 1 23 1 88V112C1 177 13 200 57 200S113 177 113 112V88C113 23 101 0 57 0ZM57 28C74 28 76 43 76 86V114C76 157 74 172 57 172S38 157 38 114V86C38 43 40 28 57 28Z"
+        />
+        <path id="d1" d="M9 34Q44 33 51 4H84V196H47V59H9Z" />
+        <path
+          id="d2"
+          d="M2 66C1 21 15 0 56 0C93 0 113 16 113 52C113 80 100 97 74 122C51 145 42 152 40 168H109V196H1C2 159 14 140 45 109C67 87 76 72 76 52Q76 28 56 28C37 28 36 44 36 66Z"
+        />
+        <path
+          id="d3"
+          d="M3 62C2 21 17 0 57 0Q110 0 110 50C110 74 102 89 83 95C104 100 113 115 113 141Q113 200 56 200Q1 200 1 145V135H37V145Q37 172 57 172Q76 172 76 141Q76 110 50 110H40V82H51Q73 82 73 53Q73 28 56 28Q38 28 38 54V62Z"
+        />
+        <path id="d4" d="M59.5 4H100V127.5H113.5V156H100V196H63V156H.5V127.5ZM63 127.5V49.5L28 127.5Z" />
+        <path
+          id="d5"
+          d="M9 4H106V35H40L36 78Q47 66 66 66Q113 66 113 124V140Q113 200 56 200Q1 200 1 147V138H37V146Q37 171 56 171Q76 171 76 142V124Q76 96 57 96Q42 96 36 111L2 109Z"
+        />
+        <path
+          id="d6"
+          d="M108 44H73Q73 28 57 28C38 28 38 46 38 75Q48 63 66 63C100 63 113 84 113 129C113 177 99 200 57 200C8 200 1 171 1 116V81C1 30 10 0 57 0Q108 0 108 44ZM57 91C39 91 38 106 38 131S39 172 57 172S76 156 76 131S75 91 57 91Z"
+        />
+        <path id="d7" d="M2 4H112V32C78 93 65 146 63 196H23C28 137 43 87 74 36H2Z" />
+        <path
+          id="d8"
+          d="M57 0Q110 0 110 51Q110 82 86 95Q114 107 114 144Q114 200 57 200T0 144Q0 107 28 95Q4 82 4 51Q4 0 57 0ZM57 28Q39 28 39 55T57 82T75 55T57 28ZM57 110Q36 110 36 141T57 172T78 141T57 110Z"
+        />
+        <g id="d9" transform="rotate(180 57 100)"><use href="#d6" /></g>
+        <path id="pm" d="M0 22V0H7Q14 0 14 6.5T7 13H4.4V22ZM4.4 3.5V9.5H7Q9.6 9.5 9.6 6.5T7 3.5Z" />
+        <path id="am" d="M0 22L5 0H11L16 22H11.5L10.5 17H5.5L4.5 22ZM6 13.5H10L8 4Z" />
+        <path id="m" d="M0 22V0H6L9.5 15L13 0H19V22H15V6.5L11.5 22H7.5L4 6.5V22Z" />
+      </defs>
+    </svg>
+    <div id="scene" aria-hidden="true">
+      <div id="bloom"></div>
+      <div id="veil"></div>
+      <canvas id="air"></canvas>
+    </div>
+    <main id="stage">
+      <div id="display">
+        <div id="clock" role="timer" aria-live="off"></div>
+        <time id="calendar" hidden></time>
+      </div>
+    </main>
+    <canvas id="nearAir" aria-hidden="true"></canvas>
+    <nav id="tools" aria-label="时钟操作">
+      <button id="hour">24H</button>
+      <button id="secs" aria-label="显示秒数" title="显示或隐藏秒数 (S)" aria-pressed="false">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="14" r="8" />
+          <path d="M10 2h4m-2 0v3m6 3 2-2m-8 8 3-4" />
+        </svg>
+      </button>
+      <span class="divider"></span>
+      <button id="wall" aria-label="背景与天气" title="背景与天气 (B)" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="4" />
+          <circle cx="9" cy="9" r="1.6" />
+          <path d="m4 18 4-4 3 3 5-6 5 5" />
+        </svg>
+      </button>
+      <button id="setup" aria-label="时钟设置" title="时钟设置 (O)" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 7h4m5 0h9M3 17h9m5 0h4" />
+          <circle cx="9.5" cy="7" r="2.5" />
+          <circle cx="14.5" cy="17" r="2.5" />
+        </svg>
+      </button>
+      <button id="full" aria-label="全屏" title="全屏 (F)">
+        <svg viewBox="0 0 24 24"><path id="corners" d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" /></svg>
+      </button>
+    </nav>
+    <dialog id="panel" aria-label="时钟、背景与天气设置">
+      <header>
+        <div class="seg" role="group" aria-label="设置分类">
+          <button id="clockTab">时钟</button>
+          <button id="bgTab">背景与天气</button>
+        </div>
+        <button id="close" aria-label="完成">
+          <svg viewBox="0 0 24 24"><path d="m5 12 4 4 10-10" /></svg>
+        </button>
+      </header>
+      <section id="timePage">
+        <div class="row">
+          底板样式
+          <div class="seg" role="group" aria-label="底板样式">
+            <button id="frost">磨砂</button><button id="clear">纯数字</button>
+          </div>
+        </div>
+        <label class="range" id="tintRow"
+          ><span class="lab">底板深度<output id="tintValue"></output></span
+          ><input type="range" min="18" max="90" id="tint" aria-label="底板深度"
+        /></label>
+        <label class="range"
+          ><span class="lab">数字亮度<output id="lightValue"></output></span
+          ><input type="range" min="12" max="100" id="light" aria-label="数字亮度"
+        /></label>
+        <hr />
+        <label class="range"
+          ><span class="lab">时钟大小 <small id="sizeScope"></small><output id="scaleValue"></output></span
+          ><input type="range" min="30" max="100" id="scale" aria-label="时钟大小"
+        /></label>
+        <div class="row" id="layoutRow">
+          <div>
+            <div class="sceneTitle">时钟位置</div>
+            <small><span id="positionName"></span> · 已锁定</small>
+          </div>
+          <button id="editPosition" aria-controls="positionBar">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
+            </svg>
+            编辑位置
+          </button>
+        </div>
+        <hr />
+        <div class="row">
+          时间格式
+          <div class="seg" aria-label="时间格式">
+            <button id="mode12">12 小时</button><button id="mode24">24 小时</button>
+          </div>
+        </div>
+        <label class="row">显示秒数<input id="seconds" type="checkbox" role="switch" /></label>
+        <label class="row">日期和星期<input id="date" type="checkbox" role="switch" /></label>
+        <div class="row">
+          翻页速度
+          <div id="speed" class="seg" role="group" aria-label="翻页速度">
+            <button id="swift">轻快</button><button id="normal">标准</button
+            ><button id="slow">舒缓</button>
+          </div>
+        </div>
+        <div class="playback">
+          <small id="speedHint"></small
+          ><button id="replay" title="预览翻页 (P)">
+            <svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>预览翻页
+          </button>
+        </div>
+        <label class="row">屏幕常亮<input id="wake" type="checkbox" role="switch" /></label>
+        <small id="wakeHint" role="status"></small>
+        <details id="shortcuts">
+          <summary>快捷键说明<small>按 ? 查看</small></summary>
+          <div class="keys">
+            <span>时钟设置</span><kbd>O</kbd>
+            <span>背景与天气</span><kbd>B</kbd>
+            <span>天气选项</span><kbd>W</kbd>
+            <span>上一张 / 下一张</span><span><kbd>←</kbd> <kbd>→</kbd></span>
+            <span>全屏切换</span><kbd>F</kbd>
+            <span>12 / 24 小时制</span><kbd>H</kbd>
+            <span>显示或隐藏秒数</span><kbd>S</kbd>
+            <span>显示或隐藏日期</span><kbd>D</kbd>
+            <span>预览翻页</span><kbd>P</kbd>
+            <span>快捷键说明</span><kbd>?</kbd>
+            <span>关闭设置</span><kbd>Esc</kbd>
+          </div>
+          <small>浏览时可用。编辑位置时，用方向键移动 1 像素，按住 Shift 每次移动 10 像素。Enter 保存，Esc 取消。</small>
+        </details>
+        <button id="reset" class="secondary">重置时钟设置</button>
+      </section>
+      <section id="photoPage" hidden>
+        <input
+          type="file"
+          multiple
+          id="upload"
+          accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
+          hidden
+        />
+        <button id="pick">
+          <svg viewBox="0 0 24 24">
+            <path d="M20 13v5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h6" />
+            <circle cx="9" cy="10" r="1.6" />
+            <path d="m4 19 4-4 3 3 4-5 5 5m-2-16v7m-3.5-3.5h7" />
+          </svg>
+          <span>选择一张或多张图片</span><small>也可以把图片一起拖到这里</small>
+        </button>
+        <div id="edits" hidden>
+          <div id="film">
+            <div id="strip" role="group" aria-label="背景图片列表"></div>
+            <button id="addPhotos" title="添加图片" aria-label="添加图片">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+            </button>
+          </div>
+          <div id="multi" hidden>
+            <div class="row">
+              <div class="pager">
+                <button id="prevPhoto" aria-label="上一张" title="上一张 (←)">
+                  <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg>
+                </button>
+                <span id="photoCount"></span>
+                <button id="nextPhoto" aria-label="下一张" title="下一张 (→)">
+                  <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                </button>
+              </div>
+              <label class="loop">循环播放<input type="checkbox" role="switch" id="autoPhoto" /></label>
+            </div>
+            <div class="row" id="interval">
+              <label for="periodInput">切换间隔</label>
+              <div class="duration">
+                <input
+                  id="periodInput"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="86400"
+                  step="1"
+                  value="30"
+                  aria-label="切换间隔"
+                />
+                <select id="periodUnit" aria-label="间隔单位">
+                  <option value="1">秒</option>
+                  <option value="60">分钟</option>
+                  <option value="3600">小时</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <details id="photoAdjust">
+            <summary>照片调整<small>更换、移除与焦点</small></summary>
+            <div id="well">
+              <div id="focusBox" tabindex="0" role="group" aria-label="点击或使用方向键调整背景焦点">
+                <img id="thumb" draggable="false" alt="背景预览" /><i id="dot"></i>
+              </div>
+            </div>
+            <div class="actions">
+              <small>点按图片调整焦点</small><button id="replace">更换</button
+              ><button id="remove">移除</button>
+            </div>
+            <label class="range"
+              ><span class="lab">背景压暗<output id="shadeValue"></output></span
+              ><input type="range" min="0" max="85" id="shade" aria-label="背景压暗"
+            /></label>
+            <label class="range"
+              ><span class="lab">背景虚化<output id="blurValue"></output></span
+              ><input type="range" min="0" max="26" id="blur" aria-label="背景虚化"
+            /></label>
+          </details>
+        </div>
+        <label class="row" id="weatherGroup">
+          <span>显示天气<small id="weatherHint">所有照片</small></span>
+          <input
+            type="checkbox"
+            role="switch"
+            id="weatherEnabled"
+            aria-label="显示天气"
+            aria-describedby="weatherHint"
+            aria-controls="weatherOptions"
+          />
+        </label>
+        <div id="weatherOptions" hidden>
+          <button id="autoScene" aria-pressed="true">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M9 5q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8ZM18 2q.6 4 4 4.5-3.4.5-4 4.5-.6-4-4-4.5Q17.4 6 18 2Z"
+              /></svg
+            ><span>自动匹配<small id="reading"></small></span><i></i>
+          </button>
+          <div id="presets" role="group" aria-label="天气"></div>
+          <label class="range"
+            ><span class="lab">天气强度<output id="strengthText"></output></span
+            ><input id="strength" type="range" min="0" max="100"
+          /></label>
+          <div id="climateControls" hidden>
+            <label class="range">
+              <span class="lab"><span id="coverLabel">玻璃凝露</span><output id="coverText" for="cover"></output></span>
+              <input id="cover" type="range" min="0" max="100" aria-labelledby="coverLabel" />
+            </label>
+            <label class="row">手指擦拭<input id="wipe" type="checkbox" role="switch" /></label>
+            <small id="climateHint"></small>
+            <button id="enableGlass" class="secondary" hidden>启用磨砂底板</button>
+          </div>
+          <label class="range" id="particleRow">
+            <span class="lab">粒子大小<output id="particleText" for="particleSize"></output></span>
+            <input
+              id="particleSize"
+              type="range"
+              min="50"
+              max="200"
+              step="5"
+              value="100"
+              aria-label="粒子大小"
+            />
+          </label>
+
+          <details id="depthSettings">
+            <summary>照片空间感<small id="depthHint"></small></summary>
+            <label class="row">景物遮挡与分层视差<input type="checkbox" id="spatial" role="switch" /></label>
+            <small>所有照片共用。浅色表示近景，深色表示远景。低置信度区域自动减弱遮挡。</small>
+            <canvas id="depthPreview" aria-label="当前原图的相对深度图"></canvas>
+          </details>
+          <details id="motionSettings">
+            <summary>动态交互<small id="motionLabel">气流、推拉与视差</small></summary>
+            <div class="row" id="gustRow">
+              <span>翻页气流</span
+              ><button id="previewAir">
+                <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 8M3 4v7h7" /></svg>预览翻页</button
+              ><input type="checkbox" id="gust" aria-label="翻页气流" role="switch" />
+            </div>
+            <label class="row" id="windRow">指尖气流<input id="touchWind" type="checkbox" role="switch" /></label>
+            <small id="windHint">划过画面可带动粒子，拂过卡片顶沿可扫雪。</small>
+            <label class="row">缓慢推拉<input id="zoom" type="checkbox" role="switch" /></label>
+            <label class="row">鼠标视差<input id="parallax" type="checkbox" role="switch" /></label>
+          </details>
+          <button id="resetScene" class="secondary">重置当前照片的天气与交互</button>
+        </div>
+        <div id="qualityOptions" hidden>
+          <hr />
+          <div class="sceneTitle">动态效果画质<small>所有照片</small></div>
+          <div class="seg quality"><button>节能</button><button>均衡</button><button>精细</button></div>
+          <small id="qualityHint"></small><small id="engine"></small>
+        </div>
+        <details id="backupPanel">
+          <summary>备份与恢复<small>原图与全部设置</small></summary>
+          <div class="seg"><button id="exportAlbum">导出备份</button><button id="importAlbum">恢复备份</button></div>
+          <input type="file" id="restoreFile" accept=".flipclock" hidden />
+          <div class="row" id="previousRow" hidden>
+            <select id="previousAlbum" aria-label="同一浏览器中的旧相册"></select>
+            <button id="loadPrevious">从旧版恢复</button>
+          </div>
+          <small>备份包含原图，请妥善保管。恢复前会先校验并询问是否替换。</small>
+        </details>
+        <small id="status" role="status">照片仅保存在当前浏览器，不会上传。</small>
+      </section>
+    </dialog>
+    <div id="positionBar" tabindex="-1" role="group" aria-label="编辑时钟位置" hidden>
+      <div id="positionHelp">拖动时钟调整位置</div>
+      <div id="placeGrid" role="group" aria-label="快速定位" hidden></div>
+      <button id="cancelPosition" title="取消 (Esc)">取消</button>
+      <button id="toggleGrid" aria-expanded="false" aria-controls="placeGrid">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="4" />
+          <path d="M9 3v18M15 3v18M3 9h18M3 15h18" />
+        </svg>
+        定位
+      </button>
+      <button id="centerPosition">居中</button>
+      <button id="applyPosition" title="保存并锁定">完成</button>
+    </div>
+    <div id="note" role="status" hidden></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

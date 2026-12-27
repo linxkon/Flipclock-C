@@ -1,0 +1,4 @@
+interface:
+  display_name: "发布 FlipClock"
+  short_description: "构建并发布翻页时钟到阿里云，核对公网内容并支持版本回退"
+  default_prompt: "使用 $deploy-flipclock 将当前 FlipClock 版本发布到 flipclock.chucc.cn 并验证结果。"

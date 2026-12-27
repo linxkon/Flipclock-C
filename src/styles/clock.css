@@ -1,0 +1,273 @@
+:root {
+  color-scheme: dark;
+  --base: #000000;
+  --r: var(--plate-radius, 21%);
+  --cut: 2px;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  color: #f2f2f4;
+  background: var(--base);
+  font:
+    15px -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+button,
+input {
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  border-radius: 50%;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #c1d9ff;
+  outline-offset: 2px;
+}
+button svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[hidden] {
+  display: none !important;
+}
+main {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+}
+#display {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 3vmin, 34px);
+}
+#clock {
+  display: flex;
+  gap: var(--gap);
+}
+.vertical #clock {
+  flex-direction: column;
+}
+#calendar {
+  font-size: clamp(13px, 2.4vmin, 26px);
+  font-weight: 500;
+  color: #aaaab0;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+#scene,
+.wallpaper,
+#veil {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#scene {
+  overflow: hidden;
+  background: #000;
+}
+.wallpaper {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+  filter: blur(var(--blur));
+  transform: scale(var(--bleed));
+}
+#veil {
+  display: none;
+}
+.photo #veil {
+  display: block;
+  background:
+    radial-gradient(ellipse at 50% 42%, transparent 28%, #05081138 100%), rgba(7, 10, 17, var(--shade));
+}
+.photo #calendar {
+  color: #fffffff2;
+  text-shadow: 0 1px 10px #000a;
+}
+.tile {
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  border-radius: var(--r);
+  color: var(--ink, #bababa);
+  background: linear-gradient(155deg, #ffffff17, transparent 58%, #ffffff09),
+    rgba(166, 183, 210, calc(.2 - .17 * var(--tint)));
+  box-shadow: inset 0 1px 1px #ffffff38, inset 0 -1px 1px #ffffff19;
+}
+.half {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.top {
+  top: 0;
+  border-radius: var(--r) var(--r) 0 0 / var(--half-radius) var(--half-radius) 0 0;
+  transform-origin: center bottom;
+}
+.bottom {
+  bottom: 0;
+  border-radius: 0 0 var(--r) var(--r) / 0 0 var(--half-radius) var(--half-radius);
+  transform-origin: center top;
+}
+.face {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 200%;
+  fill: currentColor;
+}
+.top .face {
+  top: 0;
+}
+.bottom .face {
+  bottom: 0;
+}
+/* The substrate stays continuous across the hinge, even on translucent glass.
+   The two stationary numerals are revealed only outside the moving leaf. */
+.tile {
+  isolation: isolate;
+  --rail: #000;
+  --shine: 255, 255, 255;
+  --shadow: 0, 0, 0;
+}
+.tile:after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: var(--cut);
+  transform: translateY(-50%);
+  background: var(--rail);
+  z-index: 4;
+  box-shadow:
+    0 1px 0 #ffffff05,
+    0 -1px 0 #0002;
+  pointer-events: none;
+}
+.photo #display:not(.plain) .tile {
+  --shadow: 6, 12, 22;
+  --shine: 240, 248, 255;
+}
+.photo .face {
+  filter: drop-shadow(0 0.06em 0.16em #0002);
+}
+#display.plain .tile {
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.plain .tile:after {
+  display: none;
+}
+.photo .plain .tile {
+  filter: drop-shadow(0 3px 16px #03050b66);
+}
+.leaf {
+  z-index: 3;
+  pointer-events: none;
+  will-change: transform;
+  transform: rotateX(0);
+  background: none;
+}
+.leaf::after,
+.leaf::before,
+.turning > .half:not(.leaf)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+/* A moving reflection on the front and a shaded reverse. Neither face
+   paints an opaque background or applies a second backdrop filter. */
+.leaf::before {
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--shine), 0.14),
+    rgba(var(--shine), 0.025) 65%,
+    rgba(var(--shadow), 0.14)
+  );
+  opacity: var(--glint, 0);
+}
+.leaf::after {
+  background: linear-gradient(to bottom, rgba(var(--shadow), 0.38), rgba(var(--shadow), 0.18));
+  opacity: var(--dim, 0);
+}
+.leaf.top::after {
+  background: linear-gradient(to top, rgba(var(--shadow), 0.16), rgba(var(--shadow), 0.34));
+}
+.leaf.bottom::before {
+  background: linear-gradient(to top, rgba(var(--shine), 0.1), transparent 60%);
+}
+.leaf.top {
+  box-shadow: inset 0 1px 0 rgba(var(--shine), var(--rim, 0));
+}
+.leaf.bottom {
+  box-shadow: inset 0 -1px 0 rgba(var(--shine), var(--rim, 0));
+}
+.turning > .half:not(.leaf)::after {
+  opacity: var(--cast, 0);
+  transform: translateY(var(--boundary, 0%));
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--shadow), 0.44),
+    rgba(var(--shadow), 0.15) 19%,
+    transparent 59%
+  );
+}
+.turning > .top:not(.leaf)::after {
+  background: linear-gradient(
+    to top,
+    rgba(var(--shadow), 0.35),
+    rgba(var(--shadow), 0.1) 16%,
+    transparent 52%
+  );
+}
+.plain .turning > .half::before,
+.plain .turning > .half::after {
+  display: none;
+}
+.plain .turning .leaf {
+  box-shadow: none;
+}
+.plain .leaf .face {
+  opacity: var(--letter, 1);
+}
