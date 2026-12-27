@@ -2,6 +2,14 @@
 
 用浏览器打开 `dist/FlipClock-V5.6.html` 即可离线运行。空相册使用纯色背景。本版不带风景样片，秋叶图集已内联。
 
+## 演示视频
+
+点击动图查看完整的 1080p 演示。
+
+| 雪山落雪 · 9 秒 | 古寺流萤 · 9 秒 | 秋叶设置 · 14 秒 |
+| :---: | :---: | :---: |
+| [![雪花落在翻页时钟上](docs/demos/snow.webp)](https://raw.githubusercontent.com/linxkon/Flipclock-C/main/docs/demos/snow.mp4) | [![流萤在屋檐和树枝间闪烁](docs/demos/fireflies.webp)](https://raw.githubusercontent.com/linxkon/Flipclock-C/main/docs/demos/fireflies.mp4) | [![在背景与天气面板调整秋叶强度和粒子大小](docs/demos/settings.webp)](https://raw.githubusercontent.com/linxkon/Flipclock-C/main/docs/demos/settings.mp4) |
+
 ## V5.6 天气材质精修
 
 按 B 导入照片，或在「备份与恢复」中导入 V5.5 备份。按 W 选择天气，按 Esc 收起面板。快捷键说明仍可用 ? 打开。本次更新沿用原来的天气选项和强度设置，无需为每张照片重新配置。
