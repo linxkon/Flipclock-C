@@ -1,3 +1,4 @@
+import { bindClouds } from '../climate/clouds.js'
 import { GlassFilm } from '../climate/film.js'
 import { progress } from '../scenes/transition.js'
 import { GLASS_RADIUS, PlatePointer } from './plate.js'
@@ -98,6 +99,9 @@ export class Glass {
       oldImage: null,
       dissolve: 1,
       oldCrop: new Vector3(0, 0, 1),
+      cloudField: null,
+      solar: 1,
+      cloudActive: 0,
       contactGain: 1,
       fireLight: 0,
       contacts: null,
@@ -144,13 +148,14 @@ export class Glass {
   releaseTextures() {
     this.film.releaseTextures()
     if (this.uniforms) {
-      for (const k of ['contacts', 'sceneImage', 'oldImage']) {
+      this.uniforms.climateAtlas.value = this.uniforms.wipeField.value = null
+      for (const k of ['contacts', 'sceneImage', 'oldImage', 'cloudField']) {
         this.uniforms[k].value?.dispose()
         this.uniforms[k].value = null
       }
       if (!this.lost) this.renderer.setSize(1, 1, false)
     }
-    this.stats = this.field = null
+    this.stats = this.field = this.outField = this.emptyMap = this.probe = null
     this.lastPaper = this.fade = null
   }
   release() {
@@ -249,8 +254,9 @@ export class Glass {
     else if (this.film.overlays.length) this.film.removeOverlays()
     if ((this.failed || this.lost) && (change || this.dirty || c.intensity)) {
       this.dirty = false
-      for (const { el } of this.tiles) {
-        const r = el.getBoundingClientRect()
+      for (const [i, { el }] of this.tiles.entries()) {
+        const card = world?.cards[i]
+        const r = card ? { left: card.x, top: card.y } : el.getBoundingClientRect()
         el.style.setProperty('--hover-x', c.x - r.left + 'px')
         el.style.setProperty('--hover-y', c.y - r.top + 'px')
         el.style.setProperty('--hover-light', (c.intensity * 0.26).toFixed(4))
@@ -351,20 +357,41 @@ export class Glass {
       u.powerKey.value = blend('powerKey', probe.key)
       u.shoulder.value = blend('shoulder', probe.knee)
     }
+    const cloudChanged = bindClouds(u, world?.clouds)
     const gain = u.contactGain.value
     const emission = u.emission.value
+    // Empty contact maps (fog, frost, still) need only a single reset.
+    const empty = !world || (!world.outgoing && !world.particles.length)
+    const skipMap = empty && this.emptyMap === this.field
+    if (empty && !skipMap) this.field.data.fill(0)
+    this.emptyMap = empty ? this.field : null
     u.fireLight.value = world?.mode === 'fire' ? 1 : 0
     if (world) {
-      this.field.fill(world, mx, my)
+      if (!empty) this.field.fill(world, mx, my)
+      if (world.outgoing) {
+        if (this.outField?.n !== this.field.n) this.outField = new ContactField(this.field.n)
+        const old = this.outField.fill(world.outgoing, mx, my)
+        const data = this.field.data
+        const mix = world.weight
+        for (let i = 0; i < data.length; i++) data[i] = old[i] + mix * (data[i] - old[i])
+        u.fireLight.value = world.mode === 'fire' ? mix : world.outgoing.mode === 'fire' ? 1 - mix : 0
+      }
       if (world.mode === 'fire') emission.set(1, 0.51, 0.04)
       else if (world.mode === 'leaf') emission.set(0.97, 0.27, 0.04)
       else emission.copy(u.sunlight.value)
+      if (world.outgoing) {
+        const old = (this.oldEmission ??= new Vector3())
+        if (world.outgoing.mode === 'fire') old.set(1, 0.51, 0.04)
+        else if (world.outgoing.mode === 'leaf') old.set(0.97, 0.27, 0.04)
+        else old.copy(u.sunlight.value)
+        emission.lerp(old, 1 - world.weight)
+      }
       u.contactGain.value =
-        (world.transition ? progress(world.transition) : clamp(world.time * 2.45)) *
+        (world.outgoing ? 1 : world.transition ? progress(world.transition) : clamp(world.time * 2.45)) *
         clamp(this.options.strength / 35)
-    } else this.field.data.fill(0)
+    }
     const filmChanged = this.film.bind(u)
-    const fieldChanged = this.field.changed()
+    const fieldChanged = !skipMap && this.field.changed()
     if (fieldChanged) u.contacts.value.needsUpdate = true
     // Hold the last composited surface while the camera, layout and incident
     // light are unchanged. Moving digits remain entirely independent.
@@ -373,6 +400,7 @@ export class Glass {
       u.cursor.value.x === this.cursor.x &&
       u.cursor.value.y === this.cursor.y &&
       u.cursor.value.z === this.cursor.intensity &&
+      !cloudChanged &&
       !filmChanged &&
       !fieldChanged &&
       !this.dirty &&

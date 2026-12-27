@@ -105,7 +105,7 @@ void main(){
    float gap=vDistance-field.x;
    float surface=field.y*smoothstep(.12,.31,field.x)*smoothstep(-.035,.06,gap)
                  *(1.-smoothstep(.22,.71,gap));
-   float key=texture2D(photo,st).a*powerKey;
+   float key=texture2D(photo,st).a*powerKey*sunAccess();
    gl_FragColor=vec4(.035,.031,.045,coverage*surface*(.21+.31*key));
    return;
  }
@@ -148,7 +148,7 @@ void main(){
  float AO=.83+.17*smoothstep(0.,.19,abs(vUv.x-.50));
  vec3 hemiFill=mix(vec3(1.),balance(hemi),.52)*ambient*exposure;
  vec3 fill=mix(hemiFill,ambientLight(env,horizon),.39)*(.78+.22*air);
- vec3 key=balance(sunlight)*powerKey*exposure*(.38+.75*env.a);
+ vec3 key=balance(sunlight)*sunAccess()*powerKey*exposure*(.38+.75*env.a);
  float thin=clamp(.29+1.26*sqrt(luma(albedo)),.30,.98);
  float beam=.34+.91*exp(-length(deltaLight)*1.9);
  vec3 transmission=pow(albedo,vec3(.78,.82,.91))*key*vec3(1.15,.93,.64)*thin*back*beam;
@@ -156,7 +156,7 @@ void main(){
  float highlight=pow(max(dot(N,normalize(L+vec3(0.,0.,1.))),0.),15.);
  float rim=pow(1.-abs(N.z),3.);
  vec3 radiance=diffuse+transmission*2.16+key*(.045*highlight+.017*rim)+hemi*.026;
- radiance*=veil(.52)*(.82+.25*vLook.w);
+ radiance*=(1.-1.35*shadeAt(vPos))*veil(.52)*(.82+.25*vLook.w);
  radiance=mix(radiance,vec3(luma(radiance)),.054+.136*(1.-powerKey));
  if(vCard.z>0.)radiance*=1.-.32*exp(-abs(delta)*12./size);
  gl_FragColor=vec4(toScreen(atmosphere(radiance,env,vDistance,.64)),coverage);

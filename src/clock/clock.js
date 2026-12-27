@@ -1,7 +1,7 @@
 import { durations, paintTurn, hinge } from './flip.js'
 export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip }) {
   let timer,
-    lastTick = 0
+    deadline = 0
   const pad = (n) => String(n).padStart(2, '0')
   function createTile() {
     const tile = document.createElement('div')
@@ -107,9 +107,10 @@ export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip
     const hour = cfg.h24 ? pad(h) : String(h % 12 || 12).padStart(2, ' ') + (h < 12 ? 'AM' : 'PM')
     const values = [hour, m]
     if (cfg.seconds) values.push(s)
-    const motion =
-      animate && !reduce.matches && !document.hidden && now - lastTick < 1700 && now >= lastTick
-    lastTick = +now
+    const motion = animate && !reduce.matches && !document.hidden && Math.abs(+now - deadline) < 700
+    // Always aim at the next wall-clock boundary. A late wake snaps to current time.
+    const interval = cfg.seconds ? 1000 : 60000
+    deadline = +now - (+now % interval) + interval
     const started = performance.now()
     values.forEach((v, i) => change(tiles[i], v, motion, false, started))
     const label =
@@ -124,7 +125,7 @@ export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip
         now.getMonth() + 1 + ' 月 ' + now.getDate() + ' 日　星期' + '日一二三四五六'[now.getDay()]
       if ($('calendar').textContent !== text) $('calendar').textContent = text
     }
-    if (!document.hidden) timer = setTimeout(tick, 1008 - (Date.now() % 1000))
+    if (!document.hidden) timer = setTimeout(tick, Math.max(0, deadline + 8 - Date.now()))
   }
   const tempoButtons = ['swift', 'normal', 'slow']
   function syncTempo() {

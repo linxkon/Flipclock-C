@@ -38,7 +38,9 @@ export class Wind {
     this.flips.push({ index, start, duration, power, hit: false })
   }
   advance(t, cards, sweep, impact) {
-    const sources = (this.sources = [])
+    const sources = this.sources
+    sources.length = 0
+    if (!this.strokes.length && !this.flips.length) return
     this.strokes = this.strokes.filter((s) => t - s.t < 1200)
     for (const s of this.strokes) {
       if (s.fresh) {
@@ -77,6 +79,7 @@ export class Wind {
     })
   }
   sample(p, dt, drag) {
+    if (!this.sources.length) return
     let fx = 0,
       fy = 0,
       twist = 0

@@ -23,7 +23,7 @@ export function normalLight(slope, dx, dy) {
   return clamp((dy - slope * dx) / Math.sqrt((1 + slope * slope) * (dx * dx + dy * dy + 0.05)))
 }
 const lerp = (a, b, t) => a + (b - a) * t
-export function drawRelief(ctx, snow, res, probe, u, v, span, shade) {
+export function drawRelief(ctx, snow, res, probe, u, v, span, shade, clouds, card) {
   const { h, loose, noise } = snow
   let high = 0,
     low = 0
@@ -36,9 +36,12 @@ export function drawRelief(ctx, snow, res, probe, u, v, span, shade) {
       probe.direction[0] - x,
       Math.max(0.22, v - probe.direction[1] + 0.22),
     )
-    const key = probe.key * env[3]
+    const key = probe.key * env[3] * (clouds?.solar ?? 1)
+    const shadeHere = clouds?.bytes
+      ? clouds.at((card.x + (i / (h.length - 1)) * card.w) / innerWidth, card.y / innerHeight)
+      : 0
     const sun = 0.79 + 0.21 * lit + key * (lit - 0.56) * 0.37
-    const ao = 1 - 0.24 * s.hollow
+    const ao = (1 - 0.24 * s.hollow) * (1 - shadeHere)
     s.top = surfaceRGB(probe, env, [1.47, 1.54, 1.65], shade, 1).map((c) => c * sun * ao)
     s.face = surfaceRGB(probe, env, [0.77, 0.9, 1.1], shade, 0.65).map(
       (c) => c * (0.8 + 0.17 * s.fresh) * ao * sun,

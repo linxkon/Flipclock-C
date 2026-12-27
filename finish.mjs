@@ -6,4 +6,4 @@ writeFileSync(
   'dist/index.html',
   page.replace('</body>', () => '<!-- Three.js\n' + license + '-->\n</body>'),
 )
-renameSync('dist/index.html', 'dist/FlipClock-V5.6.html')
+renameSync('dist/index.html', 'dist/FlipClock-V5.8.html')

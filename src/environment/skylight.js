@@ -18,7 +18,7 @@ export function skylight(uniforms) {
         occlusion +
         `
       varying vec2 st;
-      uniform float clockTime,confidence;
+      uniform float clockTime,confidence,rainRate;
       uniform vec2 screen;
       uniform sampler2D scatter;
       void main(){
@@ -42,7 +42,7 @@ export function skylight(uniforms) {
           float edge=smoothstep(.27,.63,length(st-.5));
           vec3 col=mix(sky,regionTint,.46)+exposure*vec3(.034,.05,.062);
           float a=(.023+.091*haze+.088*edge)*(.59+.41*exposure);
-          gl_FragColor=vec4(toScreen(col*veil(.73)),fade*a*(.26+.74*opening)+mist*.55);
+          gl_FragColor=vec4(toScreen(col*veil(.73)),fade*a*(.26+.74*opening)*(.38+.62*rainRate)+mist*.55);
           return;
         }
         vec2 d=p-lightAt;
@@ -54,7 +54,7 @@ export function skylight(uniforms) {
         float air=.91+.09*sin(clockTime*.29+13.*p.y+5.*p.x);
         float shafts=range*access*(.93-.52*field.b)*air;
         float bloom=field.g*exp(-distanceToSky*4.);
-        float alpha=confidence*fade*(.53*shafts+.25*bloom)*(1.-shadeAmount*.82);
+        float alpha=confidence*fade*sunAccess()*(1.-shadeAt(st))*(.53*shafts+.25*bloom)*(1.-shadeAmount*.82);
         vec3 col=toScreen(mix(vec3(1.,.74,.44),sunlight,.72)*1.3*veil(.56));
         float rays=alpha/(1.+alpha)*opening;
         gl_FragColor=vec4(mix(mistColor,col,rays/max(.0001,rays+mist)),rays+mist);

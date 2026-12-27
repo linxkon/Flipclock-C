@@ -83,7 +83,7 @@ export class Snow {
         this.shed(c, i / 143, 0.038, 0.54, emit)
     }
   }
-  paint(c, probe, crop, shade) {
+  paint(c, probe, crop, shade, clouds) {
     const w = c.w
     if (!this.dirty && this.w === w && this.probe === probe && this.shade === shade) return
     this.probe = probe
@@ -111,7 +111,7 @@ export class Snow {
     const v = (c.y / innerHeight - 0.5) / crop.z + 0.5 - crop.y
     const source = localLight(probe, u, v)
     const exposure = clamp(0.36 + 0.67 * probe.exposure, 0.54, 1)
-    drawRelief(ctx, this, res, probe, u, v, w / innerWidth / crop.z, shade)
+    drawRelief(ctx, this, res, probe, u, v, w / innerWidth / crop.z, shade, clouds, c)
     const crystal = surfaceRGB(probe, source, [1.58, 1.69, 1.8], shade).join(',')
     for (let i = 0; i < 144; i++) {
       const d = h[i]

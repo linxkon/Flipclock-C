@@ -207,7 +207,13 @@ export function drift(world, p, dt, crossing) {
         eddy += Math.tanh(5 * rx) * clamp(1 - ry * ry * 2.6) * clamp(1.64 - Math.abs(rx) * 1.8) * 34
     }
   const glide =
-    (eddy + breeze * 0.88 + whirl * 10 + tip * 32 + Math.sin(phase * 1.31) * 24) * p.scale * d
+    (eddy +
+      (breeze + (world.sky?.local(p, w, h) ?? 0)) * 0.88 +
+      whirl * 10 +
+      tip * 32 +
+      Math.sin(phase * 1.31) * 24) *
+    p.scale *
+    d
   const gravity = p.speed * d * (0.62 + Math.abs(tip) * 0.46 + 0.25 * Math.sin(phase * 2.7))
   const smooth = 1 - Math.exp(-dt * 3.85)
   p.dx += (glide - p.dx) * smooth

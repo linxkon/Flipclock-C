@@ -1,3 +1,11 @@
+import { FrameBudget } from './budget.js'
+import { releaseHerbarium } from '../environment/herbarium.js'
+import { Evolution, ease } from '../climate/evolution.js'
+import { Clouds } from '../climate/clouds.js'
+import { Compositor } from '../environment/renderer.js'
+import { lightProbe } from '../environment/lighting.js'
+import { cameraCrop } from '../environment/optics.js'
+import { progress } from './transition.js'
 import { Relief } from '../depth/relief.js'
 import { projectDepth } from '../depth/project.js'
 import { Glass } from '../environment/glass.js'
@@ -14,11 +22,74 @@ export function makeMotion({
   reduce,
   currentScene,
   refreshStage,
+  onMotionChange,
   options,
 }) {
   const relief = new Relief()
-  let terrain, tier, margin
-  const weather = new Weather($, tiles)
+  const budget = new FrameBudget()
+  let terrain,
+    tier,
+    margin,
+    rects,
+    profile,
+    idleTimer,
+    frozen = false
+  function report() {
+    const layer = weather.renderer?.layers[0]
+    $('resolutionHint').textContent = !field
+      ? '天气已休眠，切换到动态天气后恢复。'
+      : (cfg.adaptive ? '随负载调整' : '使用所选画质') +
+        '，远景 ' +
+        layer.width +
+        ' × ' +
+        layer.height +
+        '。时钟与玻璃保持原画质。'
+  }
+  let weather = new Weather($, tiles)
+  let sky = new Evolution()
+  const clouds = new Clouds($('cloudShade'), $('bloom'))
+  let elapsed = 0,
+    duration = 1,
+    filmFade
+  function endBlend() {
+    if (!weather.outgoing) return
+    const old = weather.outgoing
+    weather.outgoing = null
+    old.clearCards()
+    old.renderer.retire()
+    weather.weight = 1
+    weather.renderer.resolution(budget.level)
+    if (weather.mode !== 'leaf') releaseHerbarium()
+    budget.pause()
+    weather.renderer.atmosphere(sky, clouds, false)
+  }
+  // One outgoing simulation at most. Both keep moving, including the drops
+  // on the window and the snow on the plates. Never start a second clock.
+  function beginBlend(automatic) {
+    // A second choice before the midpoint should fade from the dominant
+    // layer, not suddenly bring a barely visible intermediate preset to 100%.
+    if (weather.outgoing && weather.weight < 0.5) {
+      const partial = weather
+      weather = partial.outgoing
+      weather.renderer.retiring = false
+      partial.outgoing = null
+      partial.clearCards()
+      partial.renderer.retire()
+      weather.weight = 1
+    } else endBlend()
+    const old = weather
+    weather = new Weather($, tiles)
+    weather.renderer = new Compositor($, old.renderer)
+    weather.outgoing = old
+    weather.weight = 0
+    elapsed = 0
+    duration = automatic ? 8 : 1.45
+    filmFade?.cancel()
+    if (glass.film.surface) {
+      filmFade = $('clock').animate([{}, {}], { duration: 440, easing: 'ease-in-out' })
+      glass.film.depart(filmFade, glass)
+    }
+  }
   const glass = new Glass($('clock'), display, tiles)
   let field = ''
   let zoomAnim = null,
@@ -38,8 +109,10 @@ export function makeMotion({
   const cadence = new WeatherCadence((dt, t) => {
     if (!field || document.hidden || reduce.matches) {
       cadence.stop()
+      if (reduce.matches) onMotionChange()
       return
     }
+    const start = performance.now()
     if (Math.abs(aimX - mouseX) + Math.abs(aimY - mouseY) > 0.001) {
       const f = 1 - Math.exp(-dt * 4.5)
       mouseX += (aimX - mouseX) * f
@@ -47,10 +120,100 @@ export function makeMotion({
       moveCamera()
     }
     const zoom = zoomAnim?.effect?.getComputedTiming()?.progress || 0
-    weather.frame(dt, t, currentScene(), cfg.plates, mouseX, mouseY, zoom)
+    const scene = currentScene()
+    if (sky.advance(dt, scene) !== field) syncMotion(true)
+    const blending = !!weather.outgoing
+    if (!blending && budget.level !== weather.renderer.level) {
+      weather.renderer.resolution(budget.level)
+      report()
+    }
+    if (cfg.plates && !rects) rects = tiles.map(({ el }) => el.getBoundingClientRect())
+    const crop = cameraCrop(innerWidth, innerHeight, weather.stats, margin, mouseX, mouseY, zoom)
+    clouds.draw(
+      sky,
+      lightProbe(weather.stats),
+      terrain,
+      relief.shift,
+      crop,
+      innerWidth,
+      innerHeight,
+      tier,
+      scene.strength,
+      progress(g.transition),
+    )
+    if (sky.cycle) {
+      const rain = weather.outgoing
+        ? field === 'rain'
+          ? weather.weight
+          : 1 - weather.weight
+        : Number(field === 'rain')
+      $('bloom').style.filter = 'opacity(' + (clouds.solar * (1 - rain)).toFixed(3) + ')'
+    }
+    if (weather.outgoing) {
+      elapsed += dt
+      weather.weight = ease(elapsed / duration)
+      const old = weather.outgoing
+      old.weight = 1 - weather.weight
+      if (weather.weight >= 1 || old.renderer.layers[0] !== weather.renderer.layers[0]) endBlend()
+      else {
+        try {
+          old.frame(dt, t, scene, cfg.plates, mouseX, mouseY, zoom, rects)
+        } catch (error) {
+          console.warn('Weather transition ended early', error)
+          endBlend()
+        }
+      }
+    }
+    weather.frame(dt, t, scene, cfg.plates, mouseX, mouseY, zoom, rects)
     glass.paint(weather, mouseX, mouseY, zoom)
+    if (!blending && !weather.transition) budget.sample(t, performance.now() - start)
   })
-  function syncMotion() {
+  function trim() {
+    clearTimeout(idleTimer)
+    idleTimer = null
+    weather.renderer?.clear()
+    clouds.clear()
+    glass.hide()
+    glass.releaseTextures()
+    relief.clear()
+    releaseHerbarium()
+  }
+  function suspend() {
+    cadence.stop()
+    budget.pause()
+    endBlend()
+    filmFade?.cancel()
+    zoomAnim?.pause()
+    glass.cancelPointer()
+    glass.film.end()
+    glass.hide()
+    weather.release()
+    if (idleTimer == null && (weather.renderer?.config || glass.options))
+      idleTimer = setTimeout(trim, 20000)
+  }
+  function freeze() {
+    frozen = true
+    suspend()
+    trim()
+  }
+  function resume() {
+    if (!frozen) return
+    frozen = false
+    if (!document.hidden) syncMotion()
+  }
+  window.addEventListener('pagehide', freeze)
+  window.addEventListener('pageshow', resume)
+  document.addEventListener('freeze', freeze)
+  document.addEventListener('resume', resume)
+  function syncMotion(automatic = false) {
+    if (document.hidden || frozen) {
+      suspend()
+      return
+    }
+    clearTimeout(idleTimer)
+    idleTimer = null
+    rects = null
+    budget.pause()
     const { mode, quality, stats } = options()
     const s = currentScene(),
       enabled = g.hasPhoto && mode !== 'still' && !reduce.matches && s.strength > 0
@@ -96,15 +259,48 @@ export function makeMotion({
       else if (zoomAnim.playState === 'paused') zoomAnim.play()
     }
 
-    field = enabled ? mode : ''
+    const newPhoto = weather.paper !== g.paper
+    if (newPhoto) sky = new Evolution()
+    const target = sky.select(mode, s)
+    const next = enabled ? target : ''
+    const compatible =
+      !newPhoto &&
+      live &&
+      field &&
+      weather.renderer &&
+      weather.w === innerWidth &&
+      weather.h === innerHeight &&
+      quality === weather.quality &&
+      s.evolving !== false
+    const key = [quality, innerWidth, innerHeight, devicePixelRatio, cfg.adaptive].join()
+    if (!compatible || profile !== key) endBlend()
+    if (!enabled || newPhoto || profile !== key) budget.reset(quality, cfg.adaptive)
+    profile = key
+    if (!enabled || newPhoto || !live) {
+      filmFade?.cancel()
+      if (!enabled || newPhoto) clouds.clear(newPhoto && g.transition)
+    }
+    if (compatible && field !== next) beginBlend(automatic === true)
+    field = next
+    weather.quality = quality
+    weather.sky = sky
+    weather.clouds = clouds
+    if (sky.cycle)
+      $('cycleHint').textContent =
+        (field === 'rain' ? '当前为细雨' : '当前为晴光') + '，约每 90 秒循环一次。'
+    else $('cycleHint').textContent = '约每 90 秒循环一次，从所选天气开始。'
     weather.configure(field, quality, stats, g.paper, live, s.strength, {
-      transition: g.transition,
+      transition: newPhoto ? g.transition : null,
       terrain,
       shift: relief.shift,
+      level: budget.level,
+      underFront: !!weather.outgoing && !weather.outgoing.renderer.views[1].parked,
       particleSize: s.particleSize,
       shade: cfg.shade,
       margin,
     })
+    if (field !== 'leaf' && weather.outgoing?.mode !== 'leaf') releaseHerbarium()
+    report()
     glass.configure(
       g.hasPhoto && cfg.plates
         ? {
@@ -198,7 +394,10 @@ export function makeMotion({
     glass.leave()
   })
   return {
-    refreshGlass: glass.invalidate,
+    refreshGlass: () => {
+      rects = null
+      glass.invalidate()
+    },
     syncMotion,
     flip: (...args) => {
       if (field && currentScene().gust) weather.flip(...args)

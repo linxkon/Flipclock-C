@@ -126,6 +126,8 @@ export async function unpack(file, defaults) {
       parallax: true,
       gust: true,
       touchWind: true,
+      evolving: true,
+      cycle: false,
     })
     check(['auto', 'still', 'air', 'rain', 'snow', 'leaf', 'fire', 'fog', 'frost'].includes(s.preset))
     scenes[id] = s

@@ -76,6 +76,7 @@ void main(){
   float glint=exp(-3.*length(key))*pow(.5+.5*cos(6.*vShape.x+seed*9.),5.);
   vec3 iceLight=ambientLight(env,.81)+keyLight(env)*(.44+glint*.88);
   vec3 col=vec3(.91,.969,1.)*iceLight+mix(ground,sky,.62)*.11;
+  col*=1.-1.26*shadeAt(sampleAt);
   col=atmosphere(col*veil(.58),env,vDepth,.48);
   gl_FragColor=vec4(toScreen(col),fade*vLook.y*mask*particleVisibility()*(1.-.18*blur));
 }`

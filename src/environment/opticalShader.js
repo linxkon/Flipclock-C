@@ -2,7 +2,12 @@
 // sampling. The transparent canvases expect display RGB and straight alpha.
 // Only coverage is blended by the browser over the untouched DOM photograph.
 export const opticalShader = `
- uniform sampler2D photo;
+ uniform sampler2D photo, cloudField;
+ uniform float cloudActive,solar;
+ float shadeAt(vec2 xy){
+   return cloudActive>.5?texture2D(cloudField,xy).a:0.;
+ }
+ float sunAccess(){return cloudActive>.5?solar:1.;}
  uniform float plateRadius;
  uniform float fade,exposure,shadeAmount,powerKey,renderScale,shoulder;
  uniform vec2 lightAt;
@@ -28,7 +33,7 @@ export const opticalShader = `
    return mix(vec3(1.),tint,.28)*(.52+.66*sqrt(value))*exposure;
  }
  vec3 keyLight(vec4 env){
-   return sunlight*(powerKey*env.a*exposure);
+   return sunlight*(sunAccess()*powerKey*env.a*exposure);
  }
  // CSS veil is a perceptual adjustment. Emission has a weaker response.
  float veil(float weight){

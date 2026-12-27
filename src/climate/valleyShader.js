@@ -37,12 +37,12 @@ void main(){
   float band=exp(-14.*(h-.55)*(h-.55))+.58*exp(-61.*(h-.77)*(h-.77));
   float mist=(.11+.89*smoothstep(.23,.77,.52*a+.32*b+.16*c))*band;
   float sunDisk=exp(-3.5*length((uv-lightAt)*vec2(screen.x/screen.y,1.)));
-  vec3 warm=vec3(.51,.54,.56)+.25*sky+.32*sunlight*sunDisk*powerKey;
+  vec3 warm=vec3(.51,.54,.56)+.25*sky+.32*sunlight*sunDisk*powerKey*sunAccess();
   vec3 cool=vec3(.32,.48,.66)+.21*sky;
   vec3 localLight=texture2D(photo,uv).rgb;
   vec3 tone=mix(mix(warm,cool,cold),localLight,.11);
   float weight=mist*access*mix(1.,.48,cold);
-  gl_FragColor=vec4(toScreen(tone*veil(.64)),min(.9,weight*fade));
+  gl_FragColor=vec4(toScreen(tone*veil(.64)*(1.-shadeAt(st))),min(.9,weight*fade));
 }`
 export function valleyMesh(u) {
   const tex = new DataTexture(cloudNoise(), SIDE, SIDE, RedFormat)

@@ -109,14 +109,14 @@ void main(){
   vec2 q=vUv*2.-1.,pos=projectPhoto(sampleAt);
   float r=length(q);
   vec4 env=texture2D(photo,pos);
-  float illumination=texture2D(scatter,pos).r*confidence;
+  float illumination=texture2D(scatter,pos).r*confidence*sunAccess();
   vec2 delta=pos-lightAt;
   float beam=illumination*exp(-length(delta)*2.25);
   vec3 tint=vec3(1.,.86,.65)*ambientLight(env,.83)+keyLight(env)*(.52+1.45*beam);
   float blur=vLook.z;
   float core=mix(exp(-r*r*19.),1.-smoothstep(.21,.86,r),blur*blur);
   float alpha=(core+.17*exp(-r*r*4.))*(.31+.19*exposure+beam*1.44);
-  vec3 col=toScreen(atmosphere(tint*veil(.59),env,vDepth,.42));
+  vec3 col=toScreen(atmosphere(tint*(1.-shadeAt(sampleAt))*veil(.59),env,vDepth,.42));
   gl_FragColor=vec4(col,alpha*vLook.y*fade*particleVisibility()*(1.-smoothstep(.74,1.,r)));
 }`
 export function fragmentShader(mode) {

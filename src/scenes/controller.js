@@ -1,3 +1,4 @@
+import { canCycle } from '../climate/evolution.js'
 import { seasonal } from '../climate/valley.js'
 import { follow } from './transition.js'
 import { positionEditor } from './position.js'
@@ -18,6 +19,7 @@ export function initScenes({
   show,
   size,
   replayFlip,
+  onMotionChange,
   save,
 }) {
   const modes = {
@@ -102,6 +104,8 @@ export function initScenes({
       parallax: true,
       gust: true,
       touchWind: true,
+      evolving: true,
+      cycle: false,
     }
   }
   function newScene() {
@@ -113,6 +117,8 @@ export function initScenes({
     const s = (scenes[id] ??= newScene())
     if (!Number.isFinite(s.dew)) s.dew = 72
     if (!Number.isFinite(s.frostCover)) s.frostCover = 85
+    if (typeof s.evolving !== 'boolean') s.evolving = true
+    if (typeof s.cycle !== 'boolean') s.cycle = false
     if (typeof s.wipe !== 'boolean') s.wipe = true
     if (!Number.isFinite(s.particleSize)) s.particleSize = 100
     return s
@@ -251,7 +257,7 @@ export function initScenes({
     $('particleRow').hidden = climate
     $('climateControls').hidden = !climate
     for (const id of ['gustRow', 'windRow', 'windHint']) $(id).hidden = climate
-    $('motionLabel').textContent = climate ? '推拉与视差' : '气流、推拉与视差'
+    $('motionLabel').textContent = climate ? '自然演变、推拉与视差' : '自然演变、气流与视差'
     if (climate) {
       const ice = mode === 'frost'
       const cover = ice ? s.frostCover : s.dew
@@ -296,6 +302,21 @@ export function initScenes({
       $(k).disabled =
         locked || still || (k === 'zoom' && quality === 0) || (k === 'parallax' && !mouseCap.matches)
     }
+    $('evolving').checked = s.evolving
+    $('evolving').disabled = locked || still || !s.strength
+    $('cycleRow').hidden = !canCycle(mode)
+    $('cycle').checked = s.cycle
+    $('cycle').disabled = $('evolving').disabled || !s.evolving
+    $('cycleHint').hidden = !canCycle(mode) || !s.cycle || !s.evolving
+    $('evolutionHint').textContent = still
+      ? '原片模式下暂停自然演变。'
+      : !s.evolving
+        ? '保留原来的天气节奏。'
+        : climate
+          ? '风速影响雾带流动，云影随光线变化。'
+          : mode === 'rain'
+            ? '风速、雨势和云影随时间起伏。'
+            : '风力与云影随时间变化。'
     $('particleSize').value = s.particleSize
     $('particleText').value = s.particleSize + '%'
     $('particleSize').disabled = still
@@ -352,7 +373,7 @@ export function initScenes({
   $('cover').oninput = (e) => updateScene({ [mode === 'frost' ? 'frostCover' : 'dew']: +e.target.value })
   $('wipe').onchange = (e) => updateScene({ wipe: e.target.checked })
   $('strength').oninput = (e) => updateScene({ strength: +e.target.value })
-  for (const k of ['gust', 'zoom', 'parallax', 'touchWind'])
+  for (const k of ['gust', 'zoom', 'parallax', 'touchWind', 'evolving', 'cycle'])
     $(k).onchange = (e) => updateScene({ [k]: e.target.checked })
   document.querySelectorAll('.quality button').forEach(
     (b, i) =>
@@ -363,7 +384,9 @@ export function initScenes({
       }),
   )
   function paintLight() {
-    const source = mode === 'air' ? stats?.sun : stats?.point,
+    const scene = currentScene()
+    const sun = mode === 'air' || (mode === 'rain' && scene.evolving && scene.cycle)
+    const source = sun ? stats?.sun : stats?.point,
       b = $('bloom'),
       amount = currentScene().strength / 100
     const on = g.hasPhoto && mode !== 'still' && amount > 0 && !reduce.matches
@@ -388,7 +411,7 @@ export function initScenes({
       b.before(old)
       follow(fade, old, [{ opacity: b.style.opacity }, { opacity: 0 }], true)
     }
-    if (on && p && mode !== 'fire' && mode !== 'rain') {
+    if (on && p && mode !== 'fire' && (sun || mode !== 'rain')) {
       b.style.background =
         'radial-gradient(ellipse 37% 49% at ' +
         p.x * 100 +
@@ -400,7 +423,7 @@ export function initScenes({
         p.color +
         ',.13) 38%,transparent 100%)'
       b.style.opacity =
-        amount * probe.key * (1 - cfg.shade / 100) * (mode === 'air' ? 0.24 * source.confidence : 0.3)
+        amount * probe.key * (1 - cfg.shade / 100) * (sun ? 0.24 * source.confidence : 0.3)
     } else b.style.opacity = 0
     if (fade && +b.style.opacity > 0) follow(fade, b, [{ opacity: 0 }, { opacity: b.style.opacity }])
     document.body.classList.toggle('autumn', on && mode === 'leaf')
@@ -456,6 +479,7 @@ export function initScenes({
     reduce,
     currentScene,
     refreshStage,
+    onMotionChange,
     options: () => ({ mode, quality, stats, positioning: editor.active }),
   })
   return {

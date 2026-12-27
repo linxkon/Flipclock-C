@@ -79,7 +79,7 @@ export class WindowRain {
       for (let i = this.target; i < this.drops.length; i++) releaseBridge(this.drops[i])
       this.drops.length = this.target
     }
-    while (this.drops.length < this.target) this.add(initial)
+    if (initial || this.target !== prev) while (this.drops.length < this.target) this.add(initial)
   }
   add(initial) {
     // Numerous condensation beads and a small, optically legible large tail.
@@ -157,7 +157,7 @@ export class WindowRain {
     this.keep = this.drops
     this.drops = keep
   }
-  step(dt) {
+  step(dt, rate = 1) {
     const extra = this.extra
     extra.length = 0
     for (const d of this.drops) {
@@ -222,7 +222,11 @@ export class WindowRain {
       this.drops.push(d)
     }
     this.merge(dt)
-    while (this.drops.length < this.target) this.add(false)
+    // Let existing droplets drain naturally during a lull. Replenish
+    // gradually so a returning shower cannot repaint the pane in one tick.
+    const desired = Math.round(this.target * (0.46 + 0.54 * rate))
+    let budget = rate === 1 ? this.target : Math.max(1, Math.ceil(dt * this.target * 0.115))
+    while (this.drops.length < desired && budget-- > 0) this.add(false)
   }
   draw(emit, cards) {
     for (const f of this.film) {

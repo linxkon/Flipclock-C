@@ -46,7 +46,7 @@ const assert = require('node:assert/strict')
         }
       }
     })
-    await p.goto(pathToFileURL(path.resolve('dist/FlipClock-V5.6.html')).href)
+    await p.goto(pathToFileURL(path.resolve('dist/FlipClock-V5.8.html')).href)
     const click = (s) => p.evaluate((s) => document.querySelector(s).click(), s)
     const set = (id, v) =>
       p.evaluate(

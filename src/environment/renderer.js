@@ -1,3 +1,5 @@
+import { pixelRatios } from '../scenes/budget.js'
+import { bindClouds } from '../climate/clouds.js'
 import { seasonal, CanvasValley } from '../climate/valley.js'
 import { valleyMesh } from '../climate/valleyShader.js'
 import { depthTexture } from '../depth/relief.js'
@@ -38,11 +40,15 @@ const CAP = 3600
 // A pair of transparent views brackets the real DOM clock, so the far
 // particles are included in CSS backdrop blur. Each particle layer shares one instanced draw.
 class View {
-  constructor(canvas, gl) {
+  constructor(canvas, gl, shared) {
     this.canvas = canvas
-    this.renderer = new WebGLRenderer({ canvas, context: gl, alpha: true, antialias: false })
+    this.renderer = shared ?? new WebGLRenderer({ canvas, context: gl, alpha: true, antialias: false })
     this.renderer.setClearColor(0, 0)
     const u = (this.uniforms = {
+      cloudField: { value: null },
+      cloudActive: { value: 0 },
+      solar: { value: 1 },
+      rainRate: { value: 1 },
       clockTime: { value: 0 },
       valleyTime: { value: 0 },
       cold: { value: 0 },
@@ -86,6 +92,30 @@ class View {
   }
   select(mode, stats, options, q, field) {
     const u = this.uniforms
+    if (mode !== this.mode) {
+      if (mode !== 'leaf' && this.atlas) {
+        u.leaves.value?.dispose()
+        u.leaves.value = this.atlas = null
+        this.uploaded = false
+      }
+      if (mode !== 'snow' && u.ice.value) {
+        u.ice.value.dispose()
+        u.ice.value = null
+      }
+      if (!seasonal(mode) && this.valley) {
+        this.scene.remove(this.valley)
+        this.valley.geometry.dispose()
+        this.valley.material.uniforms.vaporMap.value.dispose()
+        this.valley.material.dispose()
+        this.valley = null
+      }
+      for (const [key, material] of this.materials)
+        if (key !== mode) {
+          material.dispose()
+          this.materials.delete(key)
+          this.mesh.material = null
+        }
+    }
     const terrain = !this.front && options.terrain
     if (this.map !== terrain?.map) {
       u.depthField.value?.dispose()
@@ -158,7 +188,11 @@ class View {
     u.screen.value.set(w, h)
     u.renderScale.value = dpr
     u.focal.value = (0.5 * h) / Math.tan((Math.PI * 25) / 180)
-    this.renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false)
+    if (
+      this.canvas.width !== Math.max(1, Math.round(w * dpr)) ||
+      this.canvas.height !== Math.max(1, Math.round(h * dpr))
+    )
+      this.renderer.setSize(Math.max(1, Math.round(w * dpr)), Math.max(1, Math.round(h * dpr)), false)
     if (!this.geometry || leaves !== this.leaves) {
       this.leaves = leaves
       this.geometry?.dispose()
@@ -205,15 +239,18 @@ class View {
   }
   draw(batch, fade, mx, my, crop, cards = [], time = 0) {
     const u = this.uniforms
+    bindClouds(u, this.clouds)
+    u.rainRate.value = this.sky?.rain ?? 1
     u.valleyTime.value = time
-    u.clockTime.value = performance.now() * 0.001
+    // Skylight frequencies are integer multiples of 0.001 rad/s.
+    u.clockTime.value = (performance.now() * 0.001) % (2000 * Math.PI)
     u.fade.value = fade
     u.parallax.value.set(mx * 11, -my * 11)
     u.crop.value.set(crop.x, crop.y, crop.z)
     u.shadeAmount.value = this.shadeAmount
     if (this.leaves) {
       if (!this.atlas.ready) {
-        this.clear()
+        if (!this.overlay) this.clear()
         return
       }
       if (!this.uploaded) {
@@ -259,13 +296,20 @@ class View {
       }
     }
     for (const p of batch) emit(p, p.receiver ? 3 : 0, p.hold?.card)
-    for (const attr of [centerSize, shape, look, ...(this.leaves ? [motion, contact] : [clipBox])]) {
-      attr.clearUpdateRanges()
-      attr.addUpdateRange(0, i * 4)
-      attr.needsUpdate = true
-    }
+    if (i)
+      for (const attr of [centerSize, shape, look, ...(this.leaves ? [motion, contact] : [clipBox])]) {
+        attr.clearUpdateRanges()
+        attr.addUpdateRange(0, i * 4)
+        attr.needsUpdate = true
+      }
     this.geometry.instanceCount = i
-    this.renderer.render(this.scene, this.camera)
+    this.mesh.visible = i > 0 && !seasonal(this.mode)
+    this.renderer.autoClear = !this.overlay
+    try {
+      this.renderer.render(this.scene, this.camera)
+    } finally {
+      this.renderer.autoClear = true
+    }
     if (this.failed || this.renderer.getContext().isContextLost()) throw Error('WebGL unavailable')
   }
   clear() {
@@ -283,13 +327,15 @@ class CanvasView {
     this.terrain = options.terrain
     this.shift = options.shift
     this.valley = seasonal(mode) && this.canvas.id === 'air' ? new CanvasValley() : null
-    if (mode === 'leaf') this.atlas = herbarium()
-    if (mode === 'snow') this.ice = crystals()
+    this.atlas = mode === 'leaf' ? herbarium() : null
+    this.ice = mode === 'snow' ? crystals() : null
     this.paper = mode === 'rain' ? options.paper : null
   }
   resize(w, h, dpr) {
-    this.canvas.width = Math.round(w * dpr)
-    this.canvas.height = Math.round(h * dpr)
+    if (this.canvas.width !== Math.max(1, Math.round(w * dpr)))
+      this.canvas.width = Math.max(1, Math.round(w * dpr))
+    if (this.canvas.height !== Math.max(1, Math.round(h * dpr)))
+      this.canvas.height = Math.max(1, Math.round(h * dpr))
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     this.w = w
     this.h = h
@@ -303,7 +349,7 @@ class CanvasView {
     this.ctx.clearRect(0, 0, this.w, this.h)
   }
   draw(batch, fade, mx, my, crop, cards, time = 0) {
-    this.clear()
+    if (!this.overlay) this.clear()
     if (this.valley) return this.valley.draw(this, fade, crop, time)
     const g = this.ctx,
       s = this.stats
@@ -339,6 +385,8 @@ class CanvasView {
       g.rotate(p.angle)
       g.scale(1, p.drawAspect ?? p.aspect)
       g.globalAlpha = clamp(p.opacity * fade * (p.coverage ?? 1) * (p.visibility ?? 1))
+      if (this.clouds?.bytes && k !== 3 && k !== 8)
+        g.globalAlpha *= 1 - this.clouds.at(p.x / this.w, p.y / this.h)
       if (k === 2) {
         if (this.atlas.ready) {
           const brightness = clamp(
@@ -459,10 +507,19 @@ class CanvasView {
   }
 }
 export class Compositor {
-  constructor($) {
+  constructor($, previous) {
     this.$ = $
 
     this.layers = [$('air'), $('nearAir')]
+    // Both simulations draw into the original pair of contexts. Only the
+    // first pass clears. The outgoing simulation owns no renderer lifetime.
+    if (previous) {
+      this.views = previous.views.map((v) =>
+        v.renderer ? new View(v.canvas, null, v.renderer) : new CanvasView(v.canvas),
+      )
+      previous.retiring = true
+      return
+    }
     try {
       const gls = this.layers.map((canvas) =>
         canvas.getContext('webgl2', {
@@ -479,7 +536,31 @@ export class Compositor {
       this.fallback()
     }
   }
+  retire() {
+    for (const v of this.views) this.disposeView(v)
+  }
+  disposeView(v) {
+    if (!v.renderer) return
+    v.geometry?.dispose()
+    for (const m of v.materials.values()) m.dispose()
+    for (const mesh of [v.valley, v.sun]) {
+      if (!mesh) continue
+      mesh.geometry.dispose()
+      mesh.material.uniforms.vaporMap?.value?.dispose()
+      mesh.material.dispose()
+    }
+    for (const key of ['lens', 'photo', 'leaves', 'ice', 'scatter', 'depthField', 'cloudField'])
+      v.uniforms[key].value?.dispose()
+  }
+  atmosphere(sky, clouds, overlay) {
+    for (const v of this.views) {
+      v.sky = sky
+      v.clouds = clouds
+      v.overlay = overlay && (v.canvas.id !== 'nearAir' || this.underFront)
+    }
+  }
   fallback() {
+    if (this.views) this.retire()
     for (const v of this.views || []) v.renderer?.dispose()
     this.layers = this.layers.map((old) => {
       const layer = old.cloneNode(false)
@@ -489,30 +570,61 @@ export class Compositor {
     this.views = this.layers.map((c) => new CanvasView(c))
     this.$('engine').textContent = 'Canvas 2D 兼容模式'
   }
+  // Retain the context for reuse. Dispose resources owned by this view
+  // only. During a blend the outgoing pass still owns the shared canvas.
+  park(i, shared = false) {
+    let v = this.views[i]
+    if (!v.parked) {
+      if (v.renderer) {
+        this.disposeView(v)
+        v.renderer.renderLists.dispose()
+        v = new View(v.canvas, null, v.renderer)
+      } else v = new CanvasView(v.canvas)
+      v.parked = true
+      this.views[i] = v
+    }
+    if (shared || (v.canvas.width === 1 && v.canvas.height === 1)) return
+    if (v.renderer) v.renderer.setSize(1, 1, false)
+    else v.canvas.width = v.canvas.height = 1
+  }
+  resolution(level, underFront = false) {
+    if (!this.config) return
+    const [w, h, q, mode] = this.config
+    this.underFront = underFront
+    this.level = level
+    const ratios = pixelRatios(w, h, q, devicePixelRatio, level)
+    for (let i = 0; i < 2; i++) {
+      if (i === 1 && seasonal(mode)) {
+        this.park(i, underFront)
+        continue
+      }
+      const v = this.views[i]
+      const key = [w, h, ratios[i], mode === 'leaf'].join()
+      if (v.layout !== key) {
+        v.resize(w, h, ratios[i], mode === 'leaf')
+        v.layout = key
+      }
+      v.parked = false
+    }
+  }
   configure(w, h, q, mode, stats, options = {}) {
     this.config = [w, h, q, mode, stats, options]
-    const ratio = Math.min(
-      devicePixelRatio,
-      [1, 1.5, 2][q],
-      Math.sqrt([900000, 2300000, 5200000][q] / (w * h)),
-    )
+    this.resolution(options.level ?? 0, options.underFront)
     const shafts = mode === 'air' && q > 0 && stats?.sun && this.views[0].renderer
     if (!shafts) this.field = null
     else if (!this.field || stats !== this.stats) this.field = scatterMap(stats)
-    const next = [w, h, ratio, mode === 'leaf'].join()
     for (const v of this.views) {
+      if (v.parked) continue
       if (v.shadeAmount !== options.shade / 100) v.palette?.clear()
       v.shadeAmount = (options.shade || 0) / 100
-
-      if (next !== this.layout) v.resize(w, h, ratio, mode === 'leaf')
       v.select(mode, stats, options, q, this.field)
-      if (stats !== this.stats || !this.layout) v.lighting(stats)
+      if (stats !== v.stats || !v.probe) v.lighting(stats)
     }
-    this.layout = next
     this.stats = stats
   }
   fadeOut(transition) {
     for (const v of this.views) {
+      if (v.parked) continue
       const c = v.canvas
       if (v.renderer && this.previous)
         v.draw(this.previous[v === this.views[0] ? 0 : 1], ...this.previousArgs)
@@ -533,25 +645,9 @@ export class Compositor {
   clear(keepFade = false) {
     if (!keepFade) for (const old of document.querySelectorAll('canvas.outgoing')) old.remove()
     if (!this.config) return
-    for (const v of this.views) {
-      v.clear()
-      if (v.uniforms) {
-        for (const name of ['lens', 'photo', 'scatter', 'depthField']) {
-          const u = v.uniforms[name]
-          u.value?.dispose()
-          u.value = null
-        }
-        v.map = null
-        v.mode = ''
-      } else {
-        v.terrain = v.valley = null
-        v.paper = null
-        v.palette?.clear()
-      }
-      v.stats = v.field = v.probe = null
-    }
+    this.park(0)
+    this.park(1)
     this.stats = this.field = null
-    this.layout = ''
     this.config = null
     this.previous = this.previousArgs = null
   }
@@ -559,11 +655,14 @@ export class Compositor {
     this.previous = batches
     this.previousArgs = args
     try {
-      for (let i = 0; i < 2; i++) this.views[i].draw(batches[i], ...args)
+      for (let i = 0; i < 2; i++) {
+        const view = this.views[i]
+        if (!view.parked) view.draw(batches[i], ...args)
+      }
     } catch (e) {
-      if (!this.views[0].renderer) throw e
+      if (this.retiring || !this.views[0].renderer) throw e
       this.fallback()
-      this.layout = ''
+      this.config[5] = { ...this.config[5], level: this.level, underFront: false }
       this.configure(...this.config)
       this.draw(batches, ...args)
     }

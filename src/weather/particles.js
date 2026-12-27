@@ -1,3 +1,4 @@
+import { wetFraction } from '../climate/evolution.js'
 import { lipHeight, GLASS_RADIUS } from '../environment/plate.js'
 import { flight, initFlight } from './fireflies.js'
 import { clamp, rand } from '../environment/wind.js'
@@ -74,7 +75,8 @@ export function crossing(c, x0, y0, x, y, r) {
 }
 export function animateParticle(world, p, dt) {
   if (world.mode === 'leaf') return drift(world, p, dt, crossing)
-  const { w, h, time: t, mode, cards, wind, breeze } = world
+  const { w, h, time: t, mode, cards, wind, sky } = world
+  const breeze = world.breeze + (sky?.local(p, w, h) ?? 0)
   const type = types[mode],
     phase = p.phase + t * (0.7 + p.seed)
   p.age += dt
@@ -93,7 +95,10 @@ export function animateParticle(world, p, dt) {
     vy = p.speed
   p.angle += dt * p.spin
   if (mode === 'rain') {
-    vx = (breeze - 48 + 9 * Math.sin(0.65 * phase)) * d
+    const rate = sky?.rain ?? 1
+    p.wet = wetFraction(p, rate)
+    vy *= 0.78 + 0.22 * rate
+    vx = (breeze * (1 + 0.47 * (sky?.amount ?? 0)) - 48 + 9 * Math.sin(0.65 * phase)) * d
     p.angle = -Math.atan2(vx + p.u, vy + p.v)
     const shutter = 0.024 + 0.013 * p.seed
     p.aspect = clamp(
@@ -102,7 +107,7 @@ export function animateParticle(world, p, dt) {
       2,
       27,
     )
-    p.opacity *= 0.62
+    p.opacity *= 0.62 * p.wet * (0.76 + 0.24 * rate)
   } else if (mode === 'snow') {
     p.angle += dt * (0.32 + p.seed * 0.75)
     vy += Math.cos(phase * 0.89) * 8 + Math.sin(phase * 2.8) * 3
@@ -111,6 +116,7 @@ export function animateParticle(world, p, dt) {
     p.opacity *= 0.84 + 0.13 * Math.cos(phase * 2.8)
   } else if (mode === 'fire') {
     ;[vx, vy] = flight(world, p, dt)
+    if (sky) vx += breeze * 0.115 * sky.amount
   } else {
     vy = -p.speed + Math.cos(phase) * 5
     vx *= 0.34
@@ -148,6 +154,7 @@ export function animateParticle(world, p, dt) {
           break
         }
       } else if (mode === 'rain') {
+        if (p.wet < 1 && Math.random() >= p.wet) return false
         c.rain.hit(u, c)
         if (Math.random() < 0.74) world.splash(p.x, c.y)
       }

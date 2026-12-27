@@ -10,9 +10,15 @@ import { pulse, flock, flight, reflectFire } from '../src/weather/fireflies.js'
 import { identifySun, scatterMap } from '../src/environment/daylight.js'
 const tile = { x: 100, y: 160, w: 220 }
 
-test('original V4.2 clock modules and reviewed V5.3 glass styling retain their byte signatures', () => {
+test('V5.8 scheduler, original flipping and reviewed glass styling retain byte signatures', () => {
+  const clock = readFileSync(new URL('../src/clock/clock.js', import.meta.url))
+  const art = clock.subarray(clock.indexOf('  const pad'), clock.indexOf('  function tick'))
+  assert.equal(
+    createHash('sha256').update(art).digest('hex'),
+    'b50be245d622705f66f28e48641f7390cfa5637446c2d478692c1512ebfd671b',
+  )
   const expected = {
-    'clock/clock.js': 'c74ab08c1116ccf49016c97cc19b163ead663fa3554401af05e11588e3b0b7af',
+    'clock/clock.js': '64bd85134e1089fc70d274c05f00fac11126a4d3b7f07679c7d6e9725218d360',
     'clock/flip.js': '8ac5ea20482d86203de0197c09dd966283f802ba91a310daf15ad2cca6051f20',
     'styles/clock.css': 'be313cfef5fcdfdaef9bbc50d21b466eced0123d51ce91eb1fb08cdac23d8986',
   }

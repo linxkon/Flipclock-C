@@ -44,7 +44,7 @@ const { chromium } = require('playwright'),
       hook(CanvasRenderingContext2D.prototype, 'clearRect')
     })
     p.setDefaultTimeout(30000)
-    await p.goto(require('node:url').pathToFileURL(path.resolve('dist/FlipClock-V5.6.html')).href)
+    await p.goto(require('node:url').pathToFileURL(path.resolve('dist/FlipClock-V5.8.html')).href)
     assert.equal(await p.locator('.wallpaper').count(), 0)
     if (!process.env.CPU) {
       await require('./optics.cjs')(p)

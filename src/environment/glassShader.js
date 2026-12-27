@@ -128,7 +128,7 @@ void main(){
   vec2 delta=(lightAt-pos)*vec2(screen.x/screen.y,1.);
   vec3 L=normalize(vec3(delta+vec2(.0,-.12),.32));
   float highlight=pow(max(0.,dot(R,L)),mix(9.,48.,edge));
-  float key=powerKey*exp(-1.2*length(delta));
+  float key=powerKey*sunAccess()*exp(-1.2*length(delta));
   // A soft environment reflection spans the face. The directional rim splits
   // into two arcs, with a hairline of occlusion on the unlit parts.
   vec2 axis=normalize(vec2(-.37,-.93)+.42*key*delta+pointerView*.16+offset*.52*strength);
@@ -166,6 +166,7 @@ void main(){
   col+=milk*(diffusion+(.013+.039*lobes)*softEdge)*glowLevel;
   col+=sunlight*highlight*key*(.024+.33*edge)*veil(.50);
   col+=rim*(.061*radial+.073*sweep+.07*softEdge*strength)*veil(.55)*(1.-.49*depthControl);
+  col*=1.-1.18*shadeAt(xy);
   col*=1.-contact.b*.65;
   vec3 cool=mix(mix(sky,vec3(.52,.77,1.),.56),vec3(.46,1.,.09),fireLight);
   col+=(emission*contact.r+cool*contact.g)

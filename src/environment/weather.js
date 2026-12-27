@@ -24,6 +24,7 @@ export class Weather {
   debris = []
   wind = new Wind()
   time = 0
+  weight = 1
   mode = ''
   constructor($, tiles) {
     this.$ = $
@@ -54,10 +55,12 @@ export class Weather {
       this.particles = []
       this.debris = []
       this.time = 0
+      this.fogTime = 0
       this.nextFlock = 0
       if (mode !== 'rain') this.beadPool.length = 0
       this.front.length = this.back.length = 0
       this.pane = mode === 'rain' ? new WindowRain() : null
+      this.receiverPool.length = 0
     } else if (w !== this.w || h !== this.h) {
       const sizeRatio =
         clamp(Math.sqrt((w * h) / 1e6), 0.74, 1.44) /
@@ -89,6 +92,7 @@ export class Weather {
     if (!live) this.wind = new Wind()
     if (!mode) {
       this.renderer?.clear(!!options.transition && !!this.transition)
+      this.transition = null
       this.$('engine').textContent = ''
       return
     }
@@ -119,17 +123,17 @@ export class Weather {
     }
     this.cards = []
   }
-  measure(plates, dt) {
+  measure(plates, dt, rects) {
     const tiles = this.tiles
     if (!plates) {
-      this.clearCards()
+      if (this.cards.length) this.clearCards()
       return
     }
     if (this.cards.length > tiles.length)
       for (const c of this.cards.splice(tiles.length)) c.snow?.dispose()
     for (let i = 0; i < tiles.length; i++) {
       const el = tiles[i].el,
-        rect = el.getBoundingClientRect()
+        rect = rects?.[i] ?? el.getBoundingClientRect()
       const c = (this.cards[i] ??= {
         el,
         snow: this.mode === 'snow' ? new Snow() : null,
@@ -144,13 +148,16 @@ export class Weather {
     }
   }
   release() {
+    this.outgoing?.release()
     this.wind.last = null
   }
   pointer(e) {
+    this.outgoing?.pointer(e)
     if (seasonal(this.mode)) return
     this.wind.pointer(e.clientX, e.clientY, performance.now(), e.pointerId)
   }
   flip(...args) {
+    this.outgoing?.flip(...args)
     if (seasonal(this.mode)) return
     this.wind.flip(...args)
   }
@@ -264,21 +271,24 @@ export class Weather {
         if (p.hold?.card === c && Math.abs(u - p.hold.u) < 0.14) lift(p, 1, Math.sign(s.u) || 1)
     }
   }
-  frame(dt, t, scene, plates, mx, my, zoom) {
-    this.measure(plates, dt)
+  frame(dt, t, scene, plates, mx, my, zoom, rects) {
+    this.measure(plates, dt, rects)
+    this.renderer.atmosphere(this.sky, this.clouds, !!this.outgoing)
     const crop = cameraCrop(this.w, this.h, this.stats, this.margin, mx, my, zoom)
     if (seasonal(this.mode)) {
       this.time += dt
+      // All vapor offsets are integral repeats after 1000 seconds.
+      this.fogTime = (this.fogTime + dt * (this.sky?.streamSpeed ?? 1)) % 1000
       const mix = this.transition ? progress(this.transition) : clamp(this.time * 1.8)
       if (mix === 1) this.transition = null
       this.renderer.draw(
         [this.back, this.front],
-        mix * clamp(scene.strength / 100),
+        this.weight * mix * clamp(scene.strength / 100),
         mx,
         my,
         crop,
         this.cards,
-        this.time,
+        this.fogTime,
       )
       return
     }
@@ -302,7 +312,9 @@ export class Weather {
       step = dt / steps
     for (let n = 0; n < steps; n++) {
       this.time += step
-      this.breeze = 9 + 15 * Math.sin(this.time * 0.39) + 6 * Math.sin(this.time * 0.71)
+      this.breeze =
+        this.sky?.breeze(this.time) ??
+        9 + 15 * Math.sin(this.time * 0.39) + 6 * Math.sin(this.time * 0.71)
       for (let i = 0; i < this.particles.length; i++) {
         const p = this.particles[i]
         if (!animateParticle(this, p, step))
@@ -311,7 +323,7 @@ export class Weather {
     }
     if (this.pane) {
       const paneSteps = Math.max(1, Math.ceil(dt / 0.034))
-      for (let i = 0; i < paneSteps; i++) this.pane.step(dt / paneSteps)
+      for (let i = 0; i < paneSteps; i++) this.pane.step(dt / paneSteps, this.sky?.rain)
       this.pane.draw(this.bead, this.cards)
     }
     for (const p of this.particles) {
@@ -345,7 +357,8 @@ export class Weather {
     for (const c of this.cards) {
       if (c.snow) {
         c.snow.step(dt, c, this.powder)
-        c.snow.paint(c, lightProbe(this.stats), crop, this.shade)
+        c.snow.paint(c, lightProbe(this.stats), crop, this.shade, this.clouds)
+        c.snow.canvas.style.opacity = String(this.weight)
       }
       c.rain?.step(dt, c, this.bead, this.fall)
       if (c.glow > 0.005) {
@@ -396,7 +409,8 @@ export class Weather {
     }
     this.renderer.draw(
       [back, front.sort(depthSort)],
-      (this.transition ? progress(this.transition) : clamp(this.time * 2.45)) *
+      this.weight *
+        (this.transition ? progress(this.transition) : clamp(this.time * 2.45)) *
         (this.mode === 'leaf'
           ? clamp(scene.strength / 24)
           : clamp(scene.strength / 20) * clamp(0.24 + scene.strength * 0.011)),

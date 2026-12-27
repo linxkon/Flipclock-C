@@ -38,7 +38,7 @@ const assert = require('node:assert/strict')
       await touch(cancel ? 'touchCancel' : 'touchEnd')
       await p.waitForTimeout(550)
     }
-    await p.goto(pathToFileURL(path.resolve('dist/FlipClock-V5.6.html')).href)
+    await p.goto(pathToFileURL(path.resolve('dist/FlipClock-V5.8.html')).href)
     // Leave enough travel on both axes on a tall phone.
     await tap('#setup')
     await p.locator('#scale').evaluate((e) => {

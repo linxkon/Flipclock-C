@@ -12,7 +12,7 @@ const assert = require('node:assert/strict')
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.setDefaultTimeout(10000)
-    const file = path.resolve('dist/FlipClock-V5.6.html')
+    const file = path.resolve('dist/FlipClock-V5.8.html')
     await page.goto(pathToFileURL(process.env.PREVIOUS || file).href)
     const images = await page.evaluate(() =>
       [false, true].map((reverse) => {
@@ -39,6 +39,7 @@ const assert = require('node:assert/strict')
     )
     await visible()
     await click('autoPhoto')
+    if (!process.env.PREVIOUS) await click('adaptive')
     await page.evaluate(() => {
       const input = document.getElementById('scale')
       input.value = '67'
@@ -79,6 +80,7 @@ const assert = require('node:assert/strict')
     assert.equal(await page.textContent('#photoCount'), '2 / 2')
     assert.equal(await page.inputValue('#scale'), '67')
     assert.equal(await page.isChecked('#autoPhoto'), false)
+    assert.equal(await page.isChecked('#adaptive'), !!process.env.PREVIOUS)
     await click('prevPhoto')
     await page.waitForFunction(() => document.getElementById('photoCount').textContent === '1 / 2')
     assert.equal(await page.getAttribute('[data-id="rain"]', 'aria-pressed'), 'true')

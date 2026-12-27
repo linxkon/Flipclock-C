@@ -83,7 +83,7 @@ export class GlassFilm {
   depart(fade, glass) {
     if (!this.surface || !fade || !this.power) return
     for (const { canvas } of this.overlays) {
-      canvas.className = 'filmOverlay retiringFilm'
+      canvas.className = 'retiringFilm'
       follow(fade, canvas, [{ opacity: 1 }, { opacity: 0 }], true)
     }
     this.overlays.length = 0

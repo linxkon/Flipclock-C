@@ -22,6 +22,12 @@ const rects = [
 ]
 export const cell = 384
 let art
+// A stale decode may finish after the user has already left this mode.
+export function releaseHerbarium() {
+  if (!art) return
+  for (const c of art.mips ?? [art.canvas]) c.width = c.height = 1
+  art = null
+}
 export function herbarium() {
   if (art) return art
   const canvas = document.createElement('canvas')
@@ -30,6 +36,7 @@ export function herbarium() {
   const img = new Image()
   art = { canvas, ready: false }
   img.onload = () => {
+    if (art?.canvas !== canvas) return
     for (const [i, [x, y, w, h]] of rects.entries()) {
       ctx.drawImage(
         img,

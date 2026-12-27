@@ -22,6 +22,7 @@ const defaults = {
   placeY: 0.5,
   weatherEnabled: true,
   spatial: true,
+  adaptive: true,
   shade: 22,
   blur: 0,
   tint: 45,
@@ -72,6 +73,7 @@ const { syncMotion, flip, currentScene, sceneState, refreshStage, queueSample, e
     show,
     size,
     replayFlip,
+    onMotionChange,
     save,
   })
 
@@ -378,6 +380,9 @@ document.addEventListener('visibilitychange', () => {
   syncWake()
   syncMotion()
   if (!document.hidden) reveal()
+})
+window.addEventListener('focus', () => {
+  if (!document.hidden) tick(false)
 })
 window.addEventListener('pageshow', () => {
   tick(false)

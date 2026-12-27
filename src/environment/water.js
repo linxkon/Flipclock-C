@@ -117,7 +117,7 @@ void main(){
   vec3 col=mix(inside,local,.115);
   col*=max(.04,.69+.32*q.y-.39*edge);
   col=mix(col,outside+.09*sky,fresnel);
-  vec3 refracted=col*veil(.87);
+  vec3 refracted=col*veil(.87)*(1.-1.45*shadeAt(sampleAt));
   vec3 reflectedLight=shine*(spec*2.1+.43*foot+.26*crown)+vec3(.07,.09,.105)*spec;
   col=toScreen(refracted+reflectedLight*veil(.45));
   float a=cover*(.81+.16*edge)+shadow*(1.-cover);

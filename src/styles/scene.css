@@ -1,6 +1,7 @@
 /* V4 · Scene layers and controls */
 #air,
 #nearAir,
+#cloudShade,
 #bloom,
 .outgoing {
   position: fixed;
@@ -340,6 +341,7 @@ header {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  #cloudShade,
   #air,
   #nearAir {
     display: none;
@@ -454,7 +456,7 @@ header {
   #presets { gap:4px; }
   .preset { font-size:12px; }
 }
-.filmOverlay {
+.retiringFilm, .filmOverlay {
   position:absolute;
   inset:0;
   width:100%;
@@ -495,4 +497,4 @@ header {
   pointer-events:none;
   z-index:-1;
 }
-#display.plain .retiringGlass, #display.plain .filmOverlay {display:none;}
+#display.plain .retiringFilm, #display.plain .retiringGlass, #display.plain .filmOverlay {display:none;}
