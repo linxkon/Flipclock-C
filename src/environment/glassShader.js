@@ -25,7 +25,7 @@ uniform float dissolve, contactGain, fireLight;
 uniform vec3 oldCrop;
 uniform vec2 screen, origin, pointerView;
 uniform vec3 tintBoost;
-uniform float tint, backgroundBlur, density;
+uniform float tint, backgroundBlur, density,glassEnhance,edgeShade;
 uniform int tier;
 uniform vec3 emission, cursor;
 const float radiusRatio=${GLASS_RADIUS};
@@ -132,6 +132,12 @@ void main(){
   // A soft environment reflection spans the face. The directional rim splits
   // into two arcs, with a hairline of occlusion on the unlit parts.
   vec2 axis=normalize(vec2(-.37,-.93)+.42*key*delta+pointerView*.16+offset*.52*strength);
+  if(glassEnhance>0.){
+    vec2 broad=vec2(.42*(.5-pos.x),-.8);
+    vec2 direct=normalize(delta+vec2(.0001,-.08));
+    vec2 litAxis=normalize(mix(broad,direct,.82*sourceTrust*sunAccess())+pointerView*.16+offset*.52*strength);
+    axis=mix(axis,litAxis,glassEnhance);
+  }
   float facing=dot(normal2,axis);
   float lobes=smoothstep(.18,.98,abs(facing));
   float glint=pow(max(0.,dot(normal2,normalize(delta+vec2(.001,-.07)))),4.);
@@ -146,7 +152,11 @@ void main(){
   float depthControl=smoothstep(.18,.92,tint+tintBoost[int(card+.5)]);
   // Retain the large-scale hues behind the plate. Deep glass still provides
   // a dark reading surface at the high end of the existing depth control.
-  vec3 behind=toScreen(transmitted)*falloff;
+  float vignette=1.-edgeShade*smoothstep(.28,1.,length((xy-vec2(.5,.42))/vec2(.5,.58))*.707);
+  // CSS tint is perceptual. Encode without rolling the highlights until
+  // all reflection and contact terms have been combined.
+  vec3 behind=encodeRGB(transmitted)*vignette;
+  if(glassEnhance<1.)behind=mix(toScreen(transmitted)*falloff,behind,glassEnhance);
   behind=mix(behind,vec3(.027,.039,.067),shadeAmount);
   behind=mix(behind,vec3(.04,.055,.078),.022+.86*depthControl*depthControl);
   float glowLevel=(1.-.88*depthControl)*veil(.72);
@@ -162,11 +172,23 @@ void main(){
   float topWash=exp(-dot(p+vec2(.48,.31),p+vec2(.48,.31))*10.);
   float foot=exp(-dot(p-vec2(.23,.53),p-vec2(.23,.53))*9.);
   float diffusion=(.019+.071*silk+.089*topWash+.055*foot)*ambient;
+  float directWash=0.;
+  if(glassEnhance>0.){
+    vec2 d=delta-tilt;
+    float poolLight=exp(-2.9*dot(d,d));
+    float skyWash=clamp(.5-.48*R.y+.35*(.5-pos.y),0.,1.);
+    float skyDiffusion=(.014+.077*skyWash+.035*silk*reflectedLight)*ambient*exposure;
+    diffusion=mix(diffusion,skyDiffusion,glassEnhance);
+    directWash=.11*poolLight*key*glassEnhance;
+    milk=mix(milk,balance(surround),.22*glassEnhance);
+  }
   float softEdge=exp(-max(inset,0.)/(.048*span));
   col+=milk*(diffusion+(.013+.039*lobes)*softEdge)*glowLevel;
-  col+=sunlight*highlight*key*(.024+.33*edge)*veil(.50);
-  col+=rim*(.061*radial+.073*sweep+.07*softEdge*strength)*veil(.55)*(1.-.49*depthControl);
-  col*=1.-1.18*shadeAt(xy);
+  float shadow=shadeAt(xy);
+  col*=1.-mix(1.18,.55,glassEnhance)*shadow;
+  vec3 specular=sunlight*highlight*key*(.024+.33*edge)*veil(.50)*mix(1.,exposure,glassEnhance);
+  specular+=rim*(.061*radial+.073*sweep+.07*softEdge*strength)*veil(.55)*(1.-.49*depthControl);
+  col+=specular*(1.-1.18*shadow*(1.-glassEnhance))+milk*glowLevel*directWash;
   col*=1.-contact.b*.65;
   vec3 cool=mix(mix(sky,vec3(.52,.77,1.),.56),vec3(.46,1.,.09),fireLight);
   col+=(emission*contact.r+cool*contact.g)
@@ -176,6 +198,7 @@ void main(){
   ${filmLight}
   float edgeSpot=exp(-dot(focus,focus)*9.)*strength;
   float stripeLight=clamp(arc*(.63+.21*reflectedLight)+.2*key*glint+.80*edgeSpot,0.,1.);
+  stripeLight=mix(stripeLight,.45+.18*reflectedLight+.7*edgeSpot,glassEnhance*(1.-sourceTrust));
   result*=1.-wall*(.58-.39*stripeLight);
   result=mix(result,vec3(.04,.032,.047),line*.55*(1.-stripeLight));
   float lit=line*.91*stripeLight+caustic*(.082*lobes+.18*edgeSpot)+.18*softEdge*edgeSpot;

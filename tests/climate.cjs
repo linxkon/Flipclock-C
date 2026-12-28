@@ -46,7 +46,7 @@ const assert = require('node:assert/strict')
         }
       }
     })
-    await p.goto(pathToFileURL(path.resolve('dist/FlipClock-V5.8.html')).href)
+    await p.goto(pathToFileURL(path.resolve(require('../artifact.cjs'))).href)
     const click = (s) => p.evaluate((s) => document.querySelector(s).click(), s)
     const set = (id, v) =>
       p.evaluate(
@@ -167,7 +167,8 @@ const assert = require('node:assert/strict')
     // Chromium may defer the media change until the next clock tick.
     await p.waitForFunction(() => document.querySelector('#replay').disabled, null, { timeout: 3000 })
     assert.equal(await p.textContent('#engine'), '')
-    if (!cpu) assert.equal((await p.evaluate(() => window.readFilm()))[0], 0)
+    // The static plate uploads the cleared film on its next animation frame.
+    if (!cpu) await p.waitForFunction(() => window.readFilm()?.[0] === 0, null, { timeout: 3000 })
     assert.equal(await p.locator('.filmOverlay').count(), 0)
     await p.emulateMedia({ reducedMotion: 'no-preference' })
     await p.waitForTimeout(600)

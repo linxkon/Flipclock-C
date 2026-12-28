@@ -49,6 +49,7 @@ const { build } = require('esbuild')
       g.fillStyle = '#243339'
       g.fillRect(0, 0, 256, 256)
       const stats = {
+        confidence: 0,
         w: 256,
         h: 256,
         sourceRect: [0, 0, 256, 256],

@@ -48,6 +48,8 @@ class View {
       cloudField: { value: null },
       cloudActive: { value: 0 },
       solar: { value: 1 },
+      enhanced: { value: 0 },
+      sourceTrust: { value: 0 },
       rainRate: { value: 1 },
       clockTime: { value: 0 },
       valleyTime: { value: 0 },
@@ -224,6 +226,8 @@ class View {
     u.sky.value.fromArray(probe.sky)
     u.ground.value.fromArray(probe.ground)
     u.sunlight.value.fromArray(probe.sun)
+    u.enhanced.value = Number(probe.enhanced)
+    u.sourceTrust.value = probe.confidence
     u.exposure.value = probe.exposure
     u.shoulder.value = probe.knee
     u.powerKey.value = probe.key
@@ -353,6 +357,9 @@ class CanvasView {
     if (this.valley) return this.valley.draw(this, fade, crop, time)
     const g = this.ctx,
       s = this.stats
+    // Bound the fallback palette to thirteen solar levels per sample cell.
+    const solarBin = this.probe.enhanced ? Math.round((this.clouds?.solar ?? 1) * 12) : 12
+    const solar = solarBin / 12
     for (const p of batch) {
       if (p.receiver) {
         drawReceiver(this, p, crop, fade, cell)
@@ -367,10 +374,10 @@ class CanvasView {
       const probe = this.probe
       const local = localLight(probe, u, v, this.local)
       const light = Math.sqrt(0.2126 * local[0] + 0.7152 * local[1] + 0.0722 * local[2])
-      const key = Math.floor(clamp(u) * 20) + 21 * Math.floor(clamp(v) * 14)
+      const key = 21 * 15 * solarBin + Math.floor(clamp(u) * 20) + 21 * Math.floor(clamp(v) * 14)
       let tint = this.palette.get(key)
       if (!tint) {
-        tint = surfaceRGB(probe, local, [0.94, 0.98, 1], this.shadeAmount).join(',')
+        tint = surfaceRGB(probe, local, [0.94, 0.98, 1], this.shadeAmount, 0.8, solar).join(',')
         this.palette.set(key, tint)
       }
       g.save()
@@ -386,11 +393,13 @@ class CanvasView {
       g.scale(1, p.drawAspect ?? p.aspect)
       g.globalAlpha = clamp(p.opacity * fade * (p.coverage ?? 1) * (p.visibility ?? 1))
       if (this.clouds?.bytes && k !== 3 && k !== 8)
-        g.globalAlpha *= 1 - this.clouds.at(p.x / this.w, p.y / this.h)
+        g.globalAlpha *= 1 - (probe.enhanced ? 0.46 : 1) * this.clouds.at(p.x / this.w, p.y / this.h)
       if (k === 2) {
         if (this.atlas.ready) {
           const brightness = clamp(
-            (0.4 + probe.exposure * 0.37 + light * 0.4) * (1 - this.shadeAmount * 0.48),
+            (0.4 + probe.exposure * 0.37 + light * 0.4) *
+              (1 - 0.25 * probe.key * (1 - solar)) *
+              (1 - this.shadeAmount * 0.48),
             0.26,
             1.12,
           )
@@ -460,7 +469,11 @@ class CanvasView {
         cap.addColorStop(1, '#142234bd')
         g.fillStyle = cap
         g.fill()
-        g.fillStyle = '#ffffffd9'
+        g.fillStyle = probe.enhanced
+          ? 'rgba(' + tint + ',' + (0.42 + 0.43 * solar * probe.confidence) + ')'
+          : '#ffffffd9'
+        if (probe.enhanced)
+          g.translate((probe.direction[0] - u) * r * 0.4, (probe.direction[1] - v) * r * 0.24)
         g.beginPath()
         if (k === 9) {
           for (const [x, radius] of [

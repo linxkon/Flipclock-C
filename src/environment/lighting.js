@@ -1,9 +1,7 @@
 import { clamp } from './wind.js'
 
-// All colour statistics are linear sRGB. Only the texture payload and DOM
-// swatches are encoded. Alpha is a diffuse estimate of access to the key.
-export const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-export const encode = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)
+import { linear, encode, displayRGB } from './tone.js'
+export { linear, encode, displayRGB }
 const decode = Float32Array.from({ length: 256 }, (_, i) => linear(i / 255))
 const luma = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 const probes = new WeakMap()
@@ -13,6 +11,12 @@ const fallback = {
   sun: [1, 0.93, 0.83],
   direction: [0.5, 0.15],
   key: 0,
+  enhanced: false,
+  confidence: 0,
+  black: 0,
+  median: 0,
+  white: 0,
+  peak: 0,
   exposure: 0.85,
   knee: 0.7,
   w: 1,
@@ -70,8 +74,13 @@ export function lightProbe(stats) {
   const [black, median, white, peak] = quantiles(hist, n)
   const mean = sum / n,
     range = white - black
-  const exposure = clamp(0.33 + 1.08 * encode(0.58 * median + 0.42 * mean) + 0.075 * white, 0.36, 1.15)
-  const knee = 0.77 - 0.16 * clamp(range * 1.36)
+  const enhanced = stats.confidence != null
+  const focus = enhanced ? stats.confidence * (stats.dominance ?? 1) : 0
+  // Material energy follows adaptation, with headroom for the top 1.5%.
+  const exposure = enhanced
+    ? clamp(0.42 + 0.85 * encode(median) + 0.16 * white - 0.19 * peak, 0.39, 1.04)
+    : clamp(0.33 + 1.08 * encode(0.58 * median + 0.42 * mean) + 0.075 * white, 0.36, 1.15)
+  const knee = enhanced ? 0.69 - 0.16 * peak - 0.06 * range : 0.77 - 0.16 * clamp(range * 1.36)
   const sky = [0, 0, 0],
     ground = [0, 0, 0],
     sun = [0, 0, 0]
@@ -87,7 +96,11 @@ export function lightProbe(stats) {
     const l = luma(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2])
     const fill = (1 - y) ** 3 * (0.42 + Math.sqrt(l)),
       bounce = y ** 3
-    const bright = clamp((l - threshold) / Math.max(0.12, peak - threshold)) ** 3 * clamp((0.72 - y) * 4)
+    let bright = clamp((l - threshold) / Math.max(0.12, peak - threshold)) ** 3 * clamp((0.72 - y) * 4)
+    if (focus && stats.point) {
+      const distance = (x - stats.point.x) ** 2 + (y - stats.point.y) ** 2
+      bright *= 1 - focus + focus / (1 + distance * 160)
+    }
     a += fill
     b += bounce
     s += bright
@@ -101,14 +114,19 @@ export function lightProbe(stats) {
     }
   }
   const direction = s > 1 ? [u / s, v / s] : [0.5, 0.15]
-  if (stats.sun) {
+  if (enhanced && stats.point) {
+    const weight = focus + (1 - focus) * (stats.sun?.confidence ?? 0)
+    for (const [k, axis] of ['x', 'y'].entries()) {
+      direction[k] += (stats.point[axis] - direction[k]) * weight
+    }
+  } else if (stats.sun) {
     direction[0] = stats.sun.x
     direction[1] = stats.sun.y
   } else if (stats.point && s > 1) {
     direction[0] += (stats.point.x - direction[0]) * 0.4
     direction[1] += (stats.point.y - direction[1]) * 0.4
   }
-  const key =
+  const energy =
     clamp((peak - mean - 0.04) * 2.55) * clamp((peak - 0.12) * 2.65) * clamp(Math.sqrt((27 * s) / n))
   const norm = (values, total) => values.map((c) => c / Math.max(0.0001, total))
   const rx = Math.max(1, Math.round(w * 0.036)),
@@ -141,7 +159,12 @@ export function lightProbe(stats) {
     ground: norm(ground, b),
     sun: s > 1 ? norm(sun, s) : fallback.sun,
     direction,
-    key,
+    enhanced,
+    confidence: stats.confidence ?? stats.sun?.confidence ?? 0,
+    peak,
+    key: enhanced
+      ? Math.max(energy * (0.06 + 0.94 * stats.confidence), stats.confidence * 0.72)
+      : energy,
     exposure,
     knee,
     black,
@@ -150,15 +173,6 @@ export function lightProbe(stats) {
   }
   probes.set(stats, probe)
   return probe
-}
-
-// CPU counterpart of the shader's hue-preserving shoulder. Scale every
-// channel by the same factor so hot colours do not clip to different hues.
-export function displayRGB(rgb, knee = 0.7) {
-  const peak = Math.max(0, ...rgb)
-  const extra = Math.max(0, peak - knee)
-  const gain = extra ? (knee + ((1 - knee) * extra) / (1 - knee + extra)) / peak : 1
-  return rgb.map((c) => Math.round(255 * encode(clamp(c * gain))))
 }
 
 export function localLight(probe, u, v, out = [0, 0, 0, 0]) {
@@ -187,13 +201,15 @@ export function localLight(probe, u, v, out = [0, 0, 0, 0]) {
   return out
 }
 
-export function surfaceRGB(probe, local, albedo, shade, up = 0.8) {
+export function surfaceRGB(probe, local, albedo, shade, up = 0.8, solar = 1) {
   const y = luma(local[0], local[1], local[2])
   const strength = (0.52 + 0.66 * Math.sqrt(y)) * probe.exposure * (1 - shade * 0.69) ** 2
   const colour = albedo.map((c, k) => {
     const hemi = probe.ground[k] * (1 - up) + probe.sky[k] * up
     const tint = 0.72 + 0.28 * clamp((0.16 + hemi * 0.6 + local[k] * 0.4) / (0.16 + y), 0.37, 1.92)
-    return c * strength * (tint + 0.44 * local[3] * probe.sun[k] * probe.key)
+    return (
+      c * strength * (tint + 0.44 * local[3] * probe.sun[k] * probe.key * (probe.enhanced ? solar : 1))
+    )
   })
-  return displayRGB(colour, probe.knee)
+  return displayRGB(colour, probe.knee, probe.enhanced)
 }

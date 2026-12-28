@@ -53,7 +53,7 @@ void main(){
     float blur=vLook.z;
     float across=exp(-q.x*q.x*mix(6.3,3.5,blur));
     float tail=1.-smoothstep(.46-blur*.37,1.,abs(q.y));
-    vec3 tint=ambientLight(env,.84)+keyLight(env)*.57;
+    vec3 tint=ambientLight(env,.84)*(enhanced>.5?diffuseAccess(sampleAt):1.)+keyLight(env)*.57;
     float glint=.55+.39*q.y+.16*sin(seed*48.+q.y*3.);
     vec3 col=toScreen(atmosphere(tint*vec3(.83,.92,1.)*veil(.54),env,vDepth,.32));
     alpha*=across*tail*glint*(1.-.24*blur)*(.73+.27*lum);
@@ -108,17 +108,26 @@ void main(){
   float fresnel=.02037+.97963*pow(1.-normal.z,5.);
   vec2 reflected=reflect(vec3(0.,0.,-1.),normal).xy;
   vec3 outside=textureLod(lens,vec2(.5,.5)+reflected*.49,lod+.38).rgb;
-  vec3 L=normalize(vec3((lightAt-pos)/ar+vec2(.04,-.49),.41));
+  vec3 L=normalize(vec3((lightAt-pos)/ar+vec2(.04,-.49)*(1.-enhanced*sourceTrust*.8),.41));
   float spec=pow(max(dot(normal,normalize(L+vec3(0.,0.,.55))),0.),mix(39.,91.,seed));
   float foot=exp(-pow(abs(r-.79)*7.,2.))*smoothstep(.12,.83,q.y);
   float crown=exp(-pow(abs(r-.88)*13.,2.))*smoothstep(.25,.86,-q.y);
   float edge=exp(-pow(abs(r-.94)*17.,2.));
-  vec3 shine=.34*ambientLight(env,.92)+.53*sky+.96*keyLight(env);
+  vec3 fill=.34*ambientLight(env,.92)+.53*sky;
   vec3 col=mix(inside,local,.115);
   col*=max(.04,.69+.32*q.y-.39*edge);
   col=mix(col,outside+.09*sky,fresnel);
   vec3 refracted=col*veil(.87)*(1.-1.45*shadeAt(sampleAt));
-  vec3 reflectedLight=shine*(spec*2.1+.43*foot+.26*crown)+vec3(.07,.09,.105)*spec;
+  if(enhanced>.5)fill*=diffuseAccess(sampleAt);
+  vec3 direct=.96*keyLight(env);
+  vec3 shine=fill+direct;
+  vec3 reflectedLight=shine*(.43*foot+.26*crown);
+  if(enhanced>.5){
+    // Broad sky reflection survives cloud cover. keyLight already accounts
+    // for solar transmission, local visibility and the measured source colour.
+    float broad=.24*pow(max(normal.z,0.),6.);
+    reflectedLight+=broad*(fill*2.1+vec3(.07,.09,.105))+spec*sourceTrust*direct*1.4;
+  }else reflectedLight+=spec*(shine*2.1+vec3(.07,.09,.105));
   col=toScreen(refracted+reflectedLight*veil(.45));
   float a=cover*(.81+.16*edge)+shadow*(1.-cover);
   col=mix(vec3(.025,.033,.04),col,cover/max(.001,cover+shadow*(1.-cover)));

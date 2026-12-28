@@ -77,6 +77,9 @@ module.exports = async function checkGlass(page) {
         gl.uniform1f(u('dissolve'), 1)
         gl.uniform1f(u('tint'), 0.29)
         gl.uniform1f(u('shoulder'), 0.72)
+        gl.uniform1f(u('enhanced'), 1)
+        gl.uniform1f(u('glassEnhance'), 1)
+        gl.uniform1f(u('exposure'), 1)
         gl.uniform1f(u('density'), 1)
         const draw = () => {
           gl.clear(gl.COLOR_BUFFER_BIT)
@@ -109,6 +112,17 @@ module.exports = async function checkGlass(page) {
         gl.uniform1f(u('tint'), 0.85)
         draw()
         data.dark = pixel(192, 90)
+        gl.uniform1f(u('sourceTrust'), 1)
+        gl.uniform1f(u('powerKey'), 1)
+        gl.uniform1f(u('cloudActive'), 1)
+        gl.uniform1i(u('cloudField'), 1)
+        gl.uniform3f(u('sunlight'), 1, 0.86, 0.72)
+        gl.uniform2f(u('lightAt'), 0.2, 0.45)
+        data.rim = [1, 0.15].map((solar) => {
+          gl.uniform1f(u('solar'), solar)
+          draw()
+          return pixel(3, 102)[0]
+        })
         return data
       }
       const normal = run(frag)
@@ -127,6 +141,7 @@ module.exports = async function checkGlass(page) {
   assert(n.lit[0] > n.left[0] + 28, 'local illumination absent')
   assert(n.hover[0] > n.left[0] + 16, 'cursor must illuminate nearby glass')
   assert(Math.abs(n.far[0] - n.unlit[0]) < 12, 'cursor must remain local')
+  assert(n.rim[0] > n.rim[1] + 5 && n.rim[1] > 0, JSON.stringify(n.rim))
   const contrast = Math.max(...n.stripe.map((value, i) => value - air.stripe[i]))
   assert(contrast > 25, JSON.stringify(result))
   console.log('Glass refraction, mask, frost, tint and light OK', contrast)

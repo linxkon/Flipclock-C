@@ -141,6 +141,10 @@ export function makeMotion({
       scene.strength,
       progress(g.transition),
     )
+    if (weather.outgoing) {
+      elapsed += dt
+      weather.weight = ease(elapsed / duration)
+    }
     if (sky.cycle) {
       const rain = weather.outgoing
         ? field === 'rain'
@@ -150,8 +154,6 @@ export function makeMotion({
       $('bloom').style.filter = 'opacity(' + (clouds.solar * (1 - rain)).toFixed(3) + ')'
     }
     if (weather.outgoing) {
-      elapsed += dt
-      weather.weight = ease(elapsed / duration)
       const old = weather.outgoing
       old.weight = 1 - weather.weight
       if (weather.weight >= 1 || old.renderer.layers[0] !== weather.renderer.layers[0]) endBlend()
@@ -214,7 +216,7 @@ export function makeMotion({
     idleTimer = null
     rects = null
     budget.pause()
-    const { mode, quality, stats } = options()
+    const { mode, quality, stats, look, enhanceGlass } = options()
     const s = currentScene(),
       enabled = g.hasPhoto && mode !== 'still' && !reduce.matches && s.strength > 0
     const live = enabled && !document.hidden,
@@ -296,7 +298,7 @@ export function makeMotion({
       level: budget.level,
       underFront: !!weather.outgoing && !weather.outgoing.renderer.views[1].parked,
       particleSize: s.particleSize,
-      shade: cfg.shade,
+      shade: look.shade * 100,
       margin,
     })
     if (field !== 'leaf' && weather.outgoing?.mode !== 'leaf') releaseHerbarium()
@@ -313,7 +315,9 @@ export function makeMotion({
             quality,
             live,
             interactive: !reduce.matches && !panel.open && !options().positioning,
-            shade: cfg.shade,
+            shade: look.shade * 100,
+            vignette: look.vignette,
+            enhanceGlass: enabled && enhanceGlass,
             blur: cfg.blur,
             strength: s.strength,
             margin,
@@ -394,6 +398,7 @@ export function makeMotion({
     glass.leave()
   })
   return {
+    solar: () => clouds.solar,
     refreshGlass: () => {
       rects = null
       glass.invalidate()

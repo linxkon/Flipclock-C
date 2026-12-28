@@ -54,7 +54,7 @@ export function skylight(uniforms) {
         float air=.91+.09*sin(clockTime*.29+13.*p.y+5.*p.x);
         float shafts=range*access*(.93-.52*field.b)*air;
         float bloom=field.g*exp(-distanceToSky*4.);
-        float alpha=confidence*fade*sunAccess()*(1.-shadeAt(st))*(.53*shafts+.25*bloom)*(1.-shadeAmount*.82);
+        float alpha=confidence*fade*sunAccess()*(enhanced>.5?1.:1.-shadeAt(st))*(.53*shafts+.25*bloom)*(1.-shadeAmount*.82);
         vec3 col=toScreen(mix(vec3(1.,.74,.44),sunlight,.72)*1.3*veil(.56));
         float rays=alpha/(1.+alpha)*opening;
         gl_FragColor=vec4(mix(mistColor,col,rays/max(.0001,rays+mist)),rays+mist);

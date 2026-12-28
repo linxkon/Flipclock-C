@@ -81,7 +81,7 @@ void main(){
     vec3 base=texture2D(lens,lensUV).rgb;
     vec3 albedo=.19+.81*sqrt(base);
     float energy=(1.-smoothstep(.58,1.,r))/(1.+6.8*r*r+12.*gap*gap);
-    vec3 bounce=base*veil(.94)+light*albedo*(.38+.62*incidence)*.76;
+    vec3 bounce=base*veil(.94)*(enhanced>.5?diffuseAccess(pixel/screen):1.)+light*albedo*(.38+.62*incidence)*.76;
     float dark=1.-smoothstep(.18,.78,luma(base));
     gl_FragColor=vec4(toScreen(bounce),min(1.,alpha*range*energy*dark*.68));
     return;
@@ -109,14 +109,14 @@ void main(){
   vec2 q=vUv*2.-1.,pos=projectPhoto(sampleAt);
   float r=length(q);
   vec4 env=texture2D(photo,pos);
-  float illumination=texture2D(scatter,pos).r*confidence*sunAccess();
+  float illumination=texture2D(scatter,pos).r*confidence*(enhanced>.5?1.:sunAccess());
   vec2 delta=pos-lightAt;
   float beam=illumination*exp(-length(delta)*2.25);
-  vec3 tint=vec3(1.,.86,.65)*ambientLight(env,.83)+keyLight(env)*(.52+1.45*beam);
+  vec3 tint=vec3(1.,.86,.65)*ambientLight(env,.83)*(enhanced>.5?diffuseAccess(sampleAt):1.)+keyLight(env)*(.52+1.45*beam);
   float blur=vLook.z;
   float core=mix(exp(-r*r*19.),1.-smoothstep(.21,.86,r),blur*blur);
-  float alpha=(core+.17*exp(-r*r*4.))*(.31+.19*exposure+beam*1.44);
-  vec3 col=toScreen(atmosphere(tint*(1.-shadeAt(sampleAt))*veil(.59),env,vDepth,.42));
+  float alpha=(core+.17*exp(-r*r*4.))*(.31+.19*exposure+beam*1.44*(enhanced>.5?sunAccess():1.));
+  vec3 col=toScreen(atmosphere(tint*(enhanced>.5?1.:1.-shadeAt(sampleAt))*veil(.59),env,vDepth,.42));
   gl_FragColor=vec4(col,alpha*vLook.y*fade*particleVisibility()*(1.-smoothstep(.74,1.,r)));
 }`
 export function fragmentShader(mode) {

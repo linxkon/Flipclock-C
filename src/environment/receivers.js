@@ -82,7 +82,7 @@ export function drawReceiver(view, p, crop, fade, cell) {
   const u = (p.x / w - 0.5) / crop.z + 0.5 - crop.x,
     v = (p.y / h - 0.5) / crop.z + 0.5 - crop.y
   const light = localLight(probe, u, v, view.local)
-  const key = probe.key * light[3]
+  const key = probe.key * light[3] * (probe.enhanced ? (view.clouds?.solar ?? 1) : 1)
   const dark = 1 - ramp(0.18, 0.78, 0.2126 * light[0] + 0.7152 * light[1] + 0.0722 * light[2])
   const rgb = leaf ? [9, 8, 12] : [139 + 103 * p.seed, 245 - 60 * p.seed, 70 - 26 * p.seed]
   for (let j = 0, k = 0; j < n; j++)

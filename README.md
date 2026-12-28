@@ -1,6 +1,6 @@
 # 折时 FlipClock
 
-**[打开官方演示](https://flipclock.chucc.cn/)** · [下载离线版 V5.8](dist/FlipClock-V5.8.html) · [使用指南](docs/guide.md) · [更新日志](CHANGELOG.md)
+**[打开官方演示](https://flipclock.chucc.cn/)** · [下载离线版 V5.9](dist/FlipClock-V5.9.html) · [使用指南](docs/guide.md) · [更新日志](CHANGELOG.md)
 
 把喜欢的照片变成一座翻页时钟。让雪落在数字上方，用指尖扫开积雪，或在起雾的玻璃上擦出一小片清晰的山谷。
 
@@ -30,7 +30,7 @@
 
 **平板或触屏**　轻触画面唤出工具栏，从「背景与天气」或「时钟设置」进入面板。编辑位置时，拖动手势用于移动时钟，点「完成」后即可继续和天气互动。
 
-**离线使用**　进入[离线文件页](dist/FlipClock-V5.8.html)，点击右上角的 Download raw file，用浏览器打开保存的 HTML。只需这一个文件。
+**离线使用**　进入[离线文件页](dist/FlipClock-V5.9.html)，点击右上角的 Download raw file，用浏览器打开保存的 HTML。只需这一个文件。
 
 ## 常用操作
 
@@ -71,7 +71,7 @@ npm test
 npm run build
 ```
 
-构建结果为 `dist/FlipClock-V5.8.html`。浏览器测试、兼容性说明和渲染细节见[开发与测试](docs/development.md)。
+构建结果为 `dist/FlipClock-V5.9.html`。浏览器测试、兼容性说明和渲染细节见[开发与测试](docs/development.md)。
 
 | 要修改的功能 | 代码入口 |
 | --- | --- |

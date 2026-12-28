@@ -498,3 +498,14 @@ header {
   z-index:-1;
 }
 #display.plain .retiringFilm, #display.plain .retiringGlass, #display.plain .filmOverlay {display:none;}
+
+@property --sceneShade { syntax:"<number>"; inherits:false; initial-value:0; }
+@property --sceneEdge { syntax:"<number>"; inherits:false; initial-value:.219608; }
+.photo #scene #veil {
+  background:
+    radial-gradient(ellipse at 50% 42%, transparent 28%, rgba(5,8,17,var(--sceneEdge)) 100%),
+    rgba(7,10,17,var(--sceneShade));
+}
+.photo.compensated #display.plain .face {
+  filter:drop-shadow(0 0 1px rgba(3,5,11,var(--digitShade))) drop-shadow(0 2px 4px rgba(3,5,11,var(--digitShade)));
+}

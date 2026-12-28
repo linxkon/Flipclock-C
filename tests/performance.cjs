@@ -58,7 +58,7 @@ const baseline = process.env.BENCH
         }
       }
     })
-    await p.goto(pathToFileURL(path.resolve(baseline || 'dist/FlipClock-V5.8.html')).href)
+    await p.goto(pathToFileURL(path.resolve(baseline || require('../artifact.cjs'))).href)
     const click = (s) => p.evaluate((s) => document.querySelector(s).click(), s)
     const mode = (m) => click('[data-id=' + m + ']')
     await p.setInputFiles('#upload', 'src/assets/herbarium.png')

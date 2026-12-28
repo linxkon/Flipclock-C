@@ -107,7 +107,12 @@ export class Clouds {
           surface[k] = field[0]
           surface[k + 1] = field[1]
           surface[k + 2] = env[3]
-          surface[k + 3] = 255 * clamp(0.25 + 1.55 * luminance)
+          surface[k + 3] =
+            255 *
+            clamp(0.25 + 1.55 * luminance) *
+            (probe.enhanced
+              ? (0.78 + 0.22 * probe.confidence) * (1 - 0.43 * clamp((luminance - 0.46) * 2))
+              : 1)
           bytes[k] = 9
           bytes[k + 1] = 17
           bytes[k + 2] = 31

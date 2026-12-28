@@ -88,6 +88,11 @@ export class Glass {
       sky: new Vector3(),
       ground: new Vector3(),
       sunlight: new Vector3(),
+      enhanced: 0,
+      sourceTrust: 0,
+      glassEnhance: 0,
+      edgeShade: 0,
+      exposure: 1,
       powerKey: 0,
       shoulder: 0.7,
       renderScale: 1,
@@ -264,7 +269,7 @@ export class Glass {
     }
   }
   prepare() {
-    const { stats, quality: q, paper, blur, shade } = this.options
+    const { stats, quality: q, paper, blur } = this.options
     const u = this.uniforms
     if (this.stats !== stats || q !== u.tier.value) {
       const probe = lightProbe(stats)
@@ -281,6 +286,12 @@ export class Glass {
             'sunlight',
             'tintBoost',
             'powerKey',
+            'enhanced',
+            'glassEnhance',
+            'exposure',
+            'sourceTrust',
+            'edgeShade',
+            'shadeAmount',
             'shoulder',
             'tint',
           ]) {
@@ -314,7 +325,6 @@ export class Glass {
     u.screen.value.set(innerWidth, innerHeight)
     u.renderScale.value = w / width
     u.tier.value = q
-    u.shadeAmount.value = shade / 100
     u.backgroundBlur.value = blur
     u.density.value = u.sceneImage.value.image.height / innerHeight
     this.geo.instanceCount = this.tiles.length
@@ -354,6 +364,12 @@ export class Glass {
       if (mix < 1)
         for (const name of ['lightAt', 'sky', 'ground', 'sunlight', 'tintBoost'])
           u[name].value.lerp(this.previousLight[name], 1 - mix)
+      u.shadeAmount.value = blend('shadeAmount', this.options.shade / 100)
+      u.enhanced.value = blend('enhanced', Number(probe.enhanced))
+      u.glassEnhance.value = blend('glassEnhance', Number(this.options.enhanceGlass))
+      u.edgeShade.value = blend('edgeShade', this.options.vignette)
+      u.sourceTrust.value = blend('sourceTrust', probe.confidence)
+      u.exposure.value = blend('exposure', probe.exposure)
       u.powerKey.value = blend('powerKey', probe.key)
       u.shoulder.value = blend('shoulder', probe.knee)
     }

@@ -24,7 +24,7 @@ const assert = require('node:assert/strict')
       if (/^https?:/.test(r.url())) errors.push(r.url())
     })
     p.setDefaultTimeout(15000)
-    await p.goto(pathToFileURL(path.resolve('dist/FlipClock-V5.8.html')).href)
+    await p.goto(pathToFileURL(path.resolve(require('../artifact.cjs'))).href)
     const files = await p.evaluate(() =>
       [true, false].map((scene) => {
         const c = document.createElement('canvas')

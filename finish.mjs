@@ -1,3 +1,4 @@
+import artifact from './artifact.cjs'
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 const page = readFileSync('dist/index.html', 'utf8')
 const license = readFileSync('THREE-LICENSE.txt', 'utf8')
@@ -6,4 +7,4 @@ writeFileSync(
   'dist/index.html',
   page.replace('</body>', () => '<!-- Three.js\n' + license + '-->\n</body>'),
 )
-renameSync('dist/index.html', 'dist/FlipClock-V5.8.html')
+renameSync('dist/index.html', artifact)

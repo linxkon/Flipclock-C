@@ -60,7 +60,7 @@ def build(tmp):
     for directory in ["src", "tests"]:
         shutil.copytree(ROOT / directory, tmp / directory)
     for name in ["index.html", "package.json", "package-lock.json", "vite.config.js",
-                 "finish.mjs", "THREE-LICENSE.txt"]:
+                 "finish.mjs", "artifact.cjs", "THREE-LICENSE.txt"]:
         shutil.copyfile(ROOT / name, tmp / name)
     for args in (["ci", "--prefer-offline", "--no-audit", "--no-fund"], ["test"], ["run", "build"]):
         subprocess.run(["npm", *args], cwd=tmp, check=True)

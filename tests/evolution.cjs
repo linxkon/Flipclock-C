@@ -48,7 +48,7 @@ const assert = require('node:assert/strict')
         return draw.apply(this, args)
       }
     })
-    await p.goto(pathToFileURL(path.resolve('dist/FlipClock-V5.8.html')).href)
+    await p.goto(pathToFileURL(path.resolve(require('../artifact.cjs'))).href)
     const files = await p.evaluate(() =>
       [0, 1].map((i) => {
         const c = document.createElement('canvas')

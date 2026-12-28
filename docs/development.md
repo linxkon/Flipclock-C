@@ -12,7 +12,7 @@ npm test
 npm run build
 ```
 
-运行 `npm run dev` 启动开发服务器。Vite 6.4.1 和 vite-plugin-singlefile 内联脚本、样式、Three.js 0.180.0 与叶片图集，`finish.mjs` 写入 Three.js 许可并输出单文件。根目录的 index.html 供开发服务器使用。
+运行 `npm run dev` 启动开发服务器。Vite 6.4.1 和 vite-plugin-singlefile 内联脚本、样式、Three.js 0.180.0 与叶片图集，`finish.mjs` 写入 Three.js 许可并输出单文件。根目录的 index.html 供开发服务器使用。`artifact.cjs` 从 `package.json` 读取主版本和次版本，构建与浏览器用例共用这个文件名。构建会清空 dist，需要复测旧版时先将旧 HTML 复制到其他目录。
 
 ## 单元测试
 
@@ -27,6 +27,7 @@ npm install --no-save playwright
 npx playwright install chromium
 node tests/browser.cjs
 CPU=1 node tests/browser.cjs
+node tests/lighting.cjs
 node tests/touch.cjs
 node tests/performance.cjs
 CPU=1 node tests/performance.cjs
@@ -40,7 +41,7 @@ node tests/depth.cjs
 node tests/transfer.cjs
 ```
 
-可设置 CHROME_BIN 指定已有的 Chromium 可执行文件。Windows PowerShell 下可用 `$env:CPU="1"` 再运行同一脚本。浏览器以离线方式打开 file 页面，检查网络请求、着色器错误、两页设置、默认居中、跨照片定位、独立重置、模式切换、相册恢复、翻页、拖动、横竖屏和减少动态效果。测试统计天气画布的绘制调用，核对模拟隐藏、减少动态效果、零强度和原片模式的暂停与恢复。WebGL 测试还使用 `tests/optics.cjs` 检查水滴上下及左右倒景、轮廓透明度，以及四组明暗样本在 CPU 与 GLSL 的输出差异，并在支持扩展时模拟渲染上下文丢失。
+可设置 CHROME_BIN 指定已有的 Chromium 可执行文件。Windows PowerShell 下可用 `$env:CPU="1"` 再运行同一脚本。浏览器以离线方式打开 file 页面，检查网络请求、着色器错误、两页设置、默认居中、跨照片定位、独立重置、模式切换、相册恢复、翻页、拖动、横竖屏和减少动态效果。测试统计天气画布的绘制调用，核对模拟隐藏、减少动态效果、零强度和原片模式的暂停与恢复。WebGL 测试还使用 `tests/optics.cjs` 检查水滴上下及左右倒景、轮廓透明度，冷暖光和主光能量对水滴高光的影响，以及两条曲线各八组样本在 CPU 与 GLSL 的输出差异，并在支持扩展时模拟渲染上下文丢失。
 
 `tests/touch.cjs` 通过 Chromium 触屏模拟检查默认锁定、拖动预览、系统中断、取消、保存、重新加载、后台退出编辑和天气开关的持久化。浏览器用例另检查全局关闭后的跨照片状态及天气恢复。
 
@@ -71,6 +72,16 @@ PREVIOUS=../FlipClock-V5.7/dist/FlipClock-V5.7.html node tests/transfer.cjs
 ## 场景实现与边界
 
 时钟保留原有 SVG 字形、铰链运动与遮挡。两张全屏透明画布分别绘制时钟前后的粒子。玻璃模式在数字下方增加一张跟随卡片布局的局部画布。风场仍直接读取铰链姿态，三档时长为 315、445、645 毫秒。秒钟、分钟、整点和预览的扰动系数为 0.15、1、1.4 和 1。
+
+### V5.9 光照与色彩
+
+[五组对照与复测步骤](lighting.md)记录本机采集参数、显示亮度、软件渲染负载和测试开关。
+
+照片由浏览器显示。天气匹配继续使用原显示亮度样本，`findSources()` 在相同裁切上提取连通亮区，依据面积、中心与周边的亮度差、边缘截断、位置和竞争亮区估计主光可信度。多个亮区得分接近时，方向由全图高亮像素加权确定。单个亮区优势明显时，光向逐渐向其中心靠近，光束随可信度和周边亮度差渐入。裁切缓存最多保留五份采样。静态光照探针按采样对象复用。
+
+`lightProbe()` 先解码 sRGB，再按线性亮度统计 P05、P50、P95 和 P98.5。曝光受中位数与高分位共同约束。材质在 `tone.js` 中共享 CPU 和 GLSL 高光曲线，按最大通道得到统一缩放系数。玻璃透射在模拟 CSS 混色时单独编码，反射与透射汇合后再压缩高光。透明天气层输出显示 RGB 和直通透明度。深度、云影、接触图保留数据通道。
+
+`solar` 表示光源方向的透过率，`shadeAt()` 采样局部云影。直射、漫射与自发光分别调制。无可靠方向时保留天空与地面颜色，收弱方向性高光。晴雨交替共用一份云场和过渡权重。照片切换时，天气层沿用相册的交叉淡化，玻璃插值曝光、光色、方向和局部补偿。动态天气与原片之间切图时，玻璃模型和高光曲线跟随同一淡化进度。全屏遮罩和局部底板补偿按当前裁切计算。整个流程沿用原调度，未增加全屏画布或每帧照片读回。
 
 ### 画面与切换
 

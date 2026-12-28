@@ -1,4 +1,11 @@
-import { identifySun } from '../environment/daylight.js'
+import { identifySun, findSources } from '../environment/daylight.js'
+const metered = new WeakMap()
+export function withLighting(stats) {
+  if (!stats?.data) return stats
+  if (!metered.has(stats)) metered.set(stats, { ...stats, ...findSources(stats) })
+  return metered.get(stats)
+}
+
 export function analyse(paper, crop, cfg) {
   const w = innerWidth >= innerHeight ? 112 : 68,
     h = innerWidth >= innerHeight ? 68 : 112,

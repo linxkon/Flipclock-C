@@ -36,17 +36,18 @@ export function drawRelief(ctx, snow, res, probe, u, v, span, shade, clouds, car
       probe.direction[0] - x,
       Math.max(0.22, v - probe.direction[1] + 0.22),
     )
-    const key = probe.key * env[3] * (clouds?.solar ?? 1)
+    const solar = clouds?.solar ?? 1
+    const key = probe.key * env[3] * solar
     const shadeHere = clouds?.bytes
       ? clouds.at((card.x + (i / (h.length - 1)) * card.w) / innerWidth, card.y / innerHeight)
       : 0
     const sun = 0.79 + 0.21 * lit + key * (lit - 0.56) * 0.37
-    const ao = (1 - 0.24 * s.hollow) * (1 - shadeHere)
-    s.top = surfaceRGB(probe, env, [1.47, 1.54, 1.65], shade, 1).map((c) => c * sun * ao)
-    s.face = surfaceRGB(probe, env, [0.77, 0.9, 1.1], shade, 0.65).map(
+    const ao = (1 - 0.24 * s.hollow) * (1 - shadeHere * (probe.enhanced ? 0.4 : 1))
+    s.top = surfaceRGB(probe, env, [1.47, 1.54, 1.65], shade, 1, solar).map((c) => c * sun * ao)
+    s.face = surfaceRGB(probe, env, [0.77, 0.9, 1.1], shade, 0.65, solar).map(
       (c) => c * (0.8 + 0.17 * s.fresh) * ao * sun,
     )
-    s.base = surfaceRGB(probe, env, [0.19, 0.32, 0.51], shade, 0.27).map(
+    s.base = surfaceRGB(probe, env, [0.19, 0.32, 0.51], shade, 0.27, solar).map(
       (c) => c * (0.68 + 0.25 * s.fresh) * ao,
     )
     high = Math.max(high, s.height)

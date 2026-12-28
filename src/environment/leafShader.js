@@ -152,11 +152,12 @@ void main(){
  float thin=clamp(.29+1.26*sqrt(luma(albedo)),.30,.98);
  float beam=.34+.91*exp(-length(deltaLight)*1.9);
  vec3 transmission=pow(albedo,vec3(.78,.82,.91))*key*vec3(1.15,.93,.64)*thin*back*beam;
+ if(enhanced>.5)fill*=diffuseAccess(vPos);
  vec3 diffuse=albedo*AO*(fill+key*front*.88);
  float highlight=pow(max(dot(N,normalize(L+vec3(0.,0.,1.))),0.),15.);
  float rim=pow(1.-abs(N.z),3.);
  vec3 radiance=diffuse+transmission*2.16+key*(.045*highlight+.017*rim)+hemi*.026;
- radiance*=(1.-1.35*shadeAt(vPos))*veil(.52)*(.82+.25*vLook.w);
+ radiance*=(enhanced>.5?1.:1.-1.35*shadeAt(vPos))*veil(.52)*(.82+.25*vLook.w);
  radiance=mix(radiance,vec3(luma(radiance)),.054+.136*(1.-powerKey));
  if(vCard.z>0.)radiance*=1.-.32*exp(-abs(delta)*12./size);
  gl_FragColor=vec4(toScreen(atmosphere(radiance,env,vDistance,.64)),coverage);

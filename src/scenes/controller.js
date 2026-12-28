@@ -4,7 +4,8 @@ import { follow } from './transition.js'
 import { positionEditor } from './position.js'
 import { GLASS_RADIUS } from '../environment/plate.js'
 import { lightProbe, displayRGB } from '../environment/lighting.js'
-import { analyse, region } from './analyze.js'
+import { backdrop, cardLight } from './compensation.js'
+import { analyse, region, withLighting } from './analyze.js'
 import { makeMotion, mouseCap } from './motion.js'
 export function initScenes({
   $,
@@ -76,16 +77,19 @@ export function initScenes({
     qualityKey = key + '.quality4'
   let scenes = Object.create(null),
     quality = 1,
-    measured = '',
     stats,
     mode = 'still',
     sceneTimer
+  const samples = new Map()
+  const test = globalThis.__flipLightingTest
+  const enabled = (name) => !test?.off?.includes(name)
+  let look = backdrop(cfg.shade),
+    compensate = false
   let previewMap
   let lastPaper
   let frameBox,
     lastLayout = ''
-  const limit = (v, max = 1) => Math.min(max, Math.max(0, v)),
-    unit = (v) => limit(v)
+  const limit = (v, max = 1) => Math.min(max, Math.max(0, v))
   try {
     const data = JSON.parse(localStorage.getItem(sceneKey))
     if (data && typeof data === 'object') Object.assign(scenes, data)
@@ -143,7 +147,10 @@ export function initScenes({
     display.style.setProperty('--dy', Math.round(y - (H - h) / 2) + 'px')
 
     // Sample each digit pair independently. Never modify the saved slider.
-    if (!g.hasPhoto) return
+    if (!g.hasPhoto) {
+      for (const { el } of tiles) el.style.color = ''
+      return
+    }
     const origin = display.getBoundingClientRect()
     for (const { el } of tiles) {
       const r = el.getBoundingClientRect()
@@ -154,16 +161,28 @@ export function initScenes({
         (r.width * 0.8) / innerWidth,
         (r.height * 0.76) / innerHeight,
       )
-      const gain = unit((light * (1 - cfg.shade / 100) - 0.38) * 2.2 + busy * 0.55)
-      const tint = Math.min(0.92, cfg.tint / 100 + 0.125 * gain)
-      const shade = (0.16 + 0.25 * gain).toFixed(3)
+      const { tint, shadow, ink } = cardLight(
+        { light, busy },
+        look.shade,
+        cfg.tint,
+        compensate,
+        cfg.plates,
+        stats?.mean,
+      )
+      const shade = shadow.toFixed(3)
+      const color = 'hsl(0 0% ' + 0.98 * cfg.light * ink + '%)'
       const before = el.style.getPropertyValue('--digitShade')
       if (before && lastPaper !== g.paper && g.transition) {
         follow(g.transition, el, [
-          { '--digitShade': before, '--tint': el.style.getPropertyValue('--tint') },
-          { '--digitShade': shade, '--tint': String(tint) },
+          {
+            color: el.style.color || getComputedStyle(el).color,
+            '--digitShade': before,
+            '--tint': el.style.getPropertyValue('--tint'),
+          },
+          { color, '--digitShade': shade, '--tint': String(tint) },
         ])
       }
+      el.style.color = compensate ? color : ''
       el.style.setProperty('--digitShade', shade)
       el.style.setProperty('--tint', tint)
       el.tintBoost = tint - cfg.tint / 100
@@ -184,7 +203,8 @@ export function initScenes({
     }
     const placement = editor.sync()
     if (!g.hasPhoto) {
-      measured = ''
+      samples.clear()
+      compensate = false
       previewMap = null
       $('depthPreview').width = 1
       stats = null
@@ -195,10 +215,12 @@ export function initScenes({
       return
     }
     const next = [g.paper.src, innerWidth, innerHeight, g.focusX, g.focusY, cfg.blur].join('|')
-    if (measured !== next) {
-      measured = next
+    stats = samples.get(next)
+    if (!stats) {
       try {
         stats = analyse(g.paper, g.crop, cfg)
+        if (samples.size >= 5) samples.delete(samples.keys().next().value)
+        samples.set(next, stats)
       } catch {
         stats = { preset: 'still', reason: '保留原色' }
       }
@@ -209,6 +231,10 @@ export function initScenes({
       : s.preset === 'auto' || !Object.prototype.hasOwnProperty.call(modes, s.preset)
         ? stats.preset
         : s.preset
+    const active = !!stats.data && mode !== 'still' && s.strength > 0 && !reduce.matches
+    if (active && enabled('lighting')) stats = withLighting(stats)
+    compensate = active && enabled('background')
+    look = backdrop(cfg.shade, compensate ? lightProbe(stats) : null)
     placeClock(placement)
     paintLight()
     syncSceneControls()
@@ -399,10 +425,20 @@ export function initScenes({
             color: displayRGB(
               probe.sun.map((c) => 0.18 + c * 1.2),
               probe.knee,
+              probe.enhanced,
             ).join(','),
           }
         : null
     const fade = lastPaper !== g.paper && g.transition
+    const veil = $('veil')
+    const target = { '--sceneShade': String(look.shade), '--sceneEdge': String(look.vignette) }
+    if (fade && lastPaper)
+      follow(fade, veil, [
+        Object.fromEntries(Object.keys(target).map((k) => [k, veil.style.getPropertyValue(k)])),
+        target,
+      ])
+    for (const [k, v] of Object.entries(target)) veil.style.setProperty(k, v)
+    document.body.classList.toggle('compensated', compensate)
     lastPaper = g.paper
     if (fade && +b.style.opacity > 0) {
       const old = b.cloneNode(false)
@@ -422,8 +458,7 @@ export function initScenes({
         ',.51),rgba(' +
         p.color +
         ',.13) 38%,transparent 100%)'
-      b.style.opacity =
-        amount * probe.key * (1 - cfg.shade / 100) * (sun ? 0.24 * source.confidence : 0.3)
+      b.style.opacity = amount * probe.key * (1 - look.shade) * (sun ? 0.24 * source.confidence : 0.3)
     } else b.style.opacity = 0
     if (fade && +b.style.opacity > 0) follow(fade, b, [{ opacity: 0 }, { opacity: b.style.opacity }])
     document.body.classList.toggle('autumn', on && mode === 'leaf')
@@ -458,6 +493,7 @@ export function initScenes({
         displayRGB(
           probe.sky.map((c) => c + 0.23),
           probe.knee,
+          probe.enhanced,
         ).join(',')
       glow.addColorStop(0, 'transparent')
       glow.addColorStop(ix, 'rgba(' + col + ',.88)')
@@ -469,7 +505,7 @@ export function initScenes({
     })
   }
 
-  const { syncMotion, flip, refreshGlass } = makeMotion({
+  const { syncMotion, flip, refreshGlass, solar } = makeMotion({
     $,
     g,
     display,
@@ -480,8 +516,42 @@ export function initScenes({
     currentScene,
     refreshStage,
     onMotionChange,
-    options: () => ({ mode, quality, stats, positioning: editor.active }),
+    options: () => ({
+      mode,
+      quality,
+      stats,
+      look,
+      enhanceGlass: enabled('glass'),
+      positioning: editor.active,
+    }),
   })
+  if (test)
+    test.snapshot = () => {
+      const { direction, confidence, exposure, key, median, white, peak, knee } = lightProbe(stats)
+      return {
+        mode,
+        crop: stats?.sourceRect,
+        preset: stats?.preset,
+        point: stats?.point,
+        sun: stats?.sun,
+        direction,
+        confidence,
+        exposure,
+        key,
+        median,
+        white,
+        peak,
+        knee,
+        ...look,
+        solar: solar(),
+        cards: tiles.map(({ el }) => ({
+          boost: el.tintBoost,
+          shadow: el.style.getPropertyValue('--digitShade'),
+          color: getComputedStyle(el).color,
+          rect: el.getBoundingClientRect().toJSON(),
+        })),
+      }
+    }
   return {
     syncMotion,
     flip,
@@ -491,6 +561,7 @@ export function initScenes({
     queueSample,
     editor,
     forget(id) {
+      samples.clear()
       delete scenes[id]
       saveScenes()
     },

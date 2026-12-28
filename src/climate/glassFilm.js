@@ -45,6 +45,7 @@ export const filmLight = `
     result=mix(result,vapor*bright,clamp(film*(.37+.12*grain),0.,.52));
     result=mix(result,silver*glitter,clamp(crystal*1.32,0.,.94));
     float glint=dot(dropletNormal,normalize(vec2(-.47,-.83)+delta*.5));
+    glint=mix(glint,dot(dropletNormal,axis)*(.36+.64*sourceTrust*sunAccess()),glassEnhance);
     result*=1.-drop*(.27+.29*max(-glint,0.));
     result+=silver*drop*(.12+.76*max(glint,0.)+.18*pow(max(-glint,0.),2.));
     result+=silver*(rimWater*.21+crystal*.08*glitter);

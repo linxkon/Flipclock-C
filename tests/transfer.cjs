@@ -12,7 +12,7 @@ const assert = require('node:assert/strict')
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.setDefaultTimeout(10000)
-    const file = path.resolve('dist/FlipClock-V5.8.html')
+    const file = path.resolve(require('../artifact.cjs'))
     await page.goto(pathToFileURL(process.env.PREVIOUS || file).href)
     const images = await page.evaluate(() =>
       [false, true].map((reverse) => {
