@@ -1,0 +1,64 @@
+name: Build and deploy FlipClock
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build single-file HTML
+        run: |
+          rm -rf dist
+          npm run build
+      - name: Prepare Pages site
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(dist/FlipClock-V*.html)
+          if [[ ${#files[@]} -ne 1 ]]; then
+            echo "Expected exactly one built FlipClock HTML file" >&2
+            exit 1
+          fi
+          mkdir -p _site
+          cp "${files[0]}" _site/index.html
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
