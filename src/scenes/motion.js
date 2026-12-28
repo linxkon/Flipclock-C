@@ -1,3 +1,4 @@
+import { t } from '../i18n.js'
 import { FrameBudget } from './budget.js'
 import { releaseHerbarium } from '../environment/herbarium.js'
 import { Evolution, ease } from '../climate/evolution.js'
@@ -37,13 +38,13 @@ export function makeMotion({
   function report() {
     const layer = weather.renderer?.layers[0]
     $('resolutionHint').textContent = !field
-      ? '天气已休眠，切换到动态天气后恢复。'
-      : (cfg.adaptive ? '随负载调整' : '使用所选画质') +
-        '，远景 ' +
+      ? t('天气已休眠，切换到动态天气后恢复。')
+      : (cfg.adaptive ? t('随负载调整') : t('使用所选画质')) +
+        t('，远景 ') +
         layer.width +
         ' × ' +
         layer.height +
-        '。时钟与玻璃保持原画质。'
+        t('。时钟与玻璃保持原画质。')
   }
   let weather = new Weather($, tiles)
   let sky = new Evolution()
@@ -289,8 +290,8 @@ export function makeMotion({
     weather.clouds = clouds
     if (sky.cycle)
       $('cycleHint').textContent =
-        (field === 'rain' ? '当前为细雨' : '当前为晴光') + '，约每 90 秒循环一次。'
-    else $('cycleHint').textContent = '约每 90 秒循环一次，从所选天气开始。'
+        (field === 'rain' ? t('当前为细雨') : t('当前为晴光')) + t('，约每 90 秒循环一次。')
+    else $('cycleHint').textContent = t('约每 90 秒循环一次，从所选天气开始。')
     weather.configure(field, quality, stats, g.paper, live, s.strength, {
       transition: newPhoto ? g.transition : null,
       terrain,

@@ -1,3 +1,4 @@
+import { t } from '../i18n.js'
 // Position changes are staged independently of preferences. Only Done writes them.
 const anchors = ['左上', '上方', '右上', '左侧', '居中', '右侧', '左下', '下方', '右下']
 const coords = (i) => [(i % 3) / 2, Math.floor(i / 3) / 2]
@@ -16,12 +17,12 @@ export function positionEditor({ $, cfg, clock, g, save, size, bounds, preview }
     const pos = draft ?? [unit(cfg.placeX), unit(cfg.placeY)]
     // Move controls out of the way only between gestures.
     if (draft && !drag && (pos[1] > 0.65 || pos[1] < 0.35)) bar.classList.toggle('atTop', pos[1] > 0.65)
-    let label = '自定义'
+    let label = t('自定义')
     Array.from(grid.children).forEach((button, i) => {
       const [x, y] = coords(i)
       const selected = x === pos[0] && y === pos[1]
       button.setAttribute('aria-pressed', String(selected))
-      if (selected) label = anchors[i]
+      if (selected) label = t(anchors[i])
     })
     $('positionName').textContent = label
     return pos

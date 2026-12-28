@@ -2,6 +2,12 @@
 
 [返回首页](../README.md) · [在线体验](https://flipclock.chucc.cn/) · [更新日志](../CHANGELOG.md)
 
+## 切换语言 / Language
+
+按 O 打开「时钟设置」，在顶部的「语言」中选择 English 或中文。默认使用中文，当前浏览器会记住你的选择。
+
+Press **O** to open clock settings and select **English** at the top. The interface and calendar update immediately. Your browser remembers the choice.
+
 ## 添加照片与切换天气
 
 拖入照片，或按 B 打开「背景与天气」添加照片。选中缩略图后，展开「照片调整」可更换、移除照片或调整焦点、压暗和虚化。多张照片可开启循环播放并设置间隔。天气可自动匹配，也可直接选择。调整焦点会重新采样光色。按 W 可直达天气选项。

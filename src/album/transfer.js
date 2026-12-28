@@ -1,3 +1,4 @@
+import { t } from '../i18n.js'
 import { remember, restoreData } from './storage.js'
 import { pack, unpack } from './backup.js'
 
@@ -46,7 +47,7 @@ export function transfers({ $, g, key, cfg, defaults, panel, sceneState, show })
       await g.flushed()
       await action()
     } catch (err) {
-      report('操作失败，请检查备份格式、照片和浏览器存储空间。')
+      report(t('操作失败，请检查备份格式、照片和浏览器存储空间。'))
     } finally {
       panel.inert = false
       g.setBusy(false)
@@ -55,22 +56,22 @@ export function transfers({ $, g, key, cfg, defaults, panel, sceneState, show })
   }
   $('exportAlbum').onclick = () =>
     run(async () => {
-      report('正在打包照片与设置…')
+      report(t('正在打包照片与设置…'))
       const file = await pack({ settings: cfg, items: g.album, prefs: g.prefs, ...sceneState() })
       const a = document.createElement('a')
       a.href = URL.createObjectURL(file)
       a.download = 'FlipClock-' + new Date().toISOString().slice(0, 10) + '.flipclock'
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 60000)
-      report('已请求下载备份，含 ' + g.album.length + ' 张原图。请妥善保管。')
+      report(t('已请求下载备份，含 {0} 张原图。请妥善保管。', g.album.length))
     })
   function restore(source) {
     return run(async () => {
-      report('正在校验备份…')
+      report(t('正在校验备份…'))
       const data = await unpack(await source(), defaults)
       const items = []
       for (const { id, blob } of data.items) {
-        report('正在检查照片 ' + (items.length + 1) + ' / ' + data.items.length)
+        report(t('正在检查照片 ') + (items.length + 1) + ' / ' + data.items.length)
         const item = await g.preparePhoto(blob, id)
         if (!item) throw Error()
         items.push({ id, blob, thumb: item.thumb })
@@ -79,14 +80,14 @@ export function transfers({ $, g, key, cfg, defaults, panel, sceneState, show })
       }
       if (
         !confirm(
-          '将用备份中的 ' +
-            items.length +
-            ' 张照片和设置替换当前相册（' +
-            g.album.length +
-            ' 张）及全局设置。建议先导出当前备份。继续恢复？',
+          t(
+            '将用备份中的 {0} 张照片和设置替换当前相册（{1} 张）及全局设置。建议先导出当前备份。继续恢复？',
+            items.length,
+            g.album.length,
+          ),
         )
       ) {
-        report('已取消恢复。')
+        report(t('已取消恢复。'))
         return
       }
       await restoreData(location.pathname, items, {

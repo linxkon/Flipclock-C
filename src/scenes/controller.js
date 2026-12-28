@@ -1,3 +1,4 @@
+import { t } from '../i18n.js'
 import { canCycle } from '../climate/evolution.js'
 import { seasonal } from '../climate/valley.js'
 import { follow } from './transition.js'
@@ -132,7 +133,7 @@ export function initScenes({
       localStorage.setItem(sceneKey, JSON.stringify(scenes))
       localStorage.setItem(qualityKey, String(quality))
     } catch {
-      show('照片设置仅在本次打开期间有效')
+      show(t('照片设置仅在本次打开期间有效'))
     }
   }
   function queueSample() {
@@ -251,16 +252,16 @@ export function initScenes({
       locked = reduce.matches
     const map = g.depth
     $('depthHint').textContent = !cfg.spatial
-      ? '已关闭'
+      ? t('已关闭')
       : !map
-        ? '已回退'
+        ? t('已回退')
         : still || locked || !s.strength
-          ? '已暂停'
+          ? t('已暂停')
           : map.confidence < 0.08
-            ? '遮挡已暂停'
+            ? t('遮挡已暂停')
             : map.confidence < 0.55
-              ? '弱遮挡'
-              : '自动遮挡'
+              ? t('弱遮挡')
+              : t('自动遮挡')
     const canvas = $('depthPreview')
     canvas.hidden = !map
     if (map && previewMap !== map) {
@@ -283,11 +284,11 @@ export function initScenes({
     $('particleRow').hidden = climate
     $('climateControls').hidden = !climate
     for (const id of ['gustRow', 'windRow', 'windHint']) $(id).hidden = climate
-    $('motionLabel').textContent = climate ? '自然演变、推拉与视差' : '自然演变、气流与视差'
+    $('motionLabel').textContent = climate ? t('自然演变、推拉与视差') : t('自然演变、气流与视差')
     if (climate) {
       const ice = mode === 'frost'
       const cover = ice ? s.frostCover : s.dew
-      $('coverLabel').textContent = ice ? '冰晶强度' : '玻璃凝露'
+      $('coverLabel').textContent = ice ? t('冰晶强度') : t('玻璃凝露')
       $('cover').value = cover
       $('coverText').value = cover + '%'
       $('cover').disabled = locked || !cfg.plates || !s.strength
@@ -295,31 +296,31 @@ export function initScenes({
       $('wipe').disabled = $('cover').disabled || !cover
       $('enableGlass').hidden = cfg.plates
       $('climateHint').textContent = locked
-        ? '系统已开启减少动态效果。'
+        ? t('系统已开启减少动态效果。')
         : !cfg.plates
-          ? '纯数字模式只显示背景。开启磨砂底板后可体验擦拭。'
+          ? t('纯数字模式只显示背景。开启磨砂底板后可体验擦拭。')
           : !s.strength
-            ? '提高天气强度可恢复效果。'
+            ? t('提高天气强度可恢复效果。')
             : !cover
-              ? '玻璃效果已关闭，保留背景雾气。'
-              : (ice ? '冰晶从边缘向内生长。' : '雾气沿山谷流动，玻璃上逐渐凝露。') +
-                (s.wipe ? '在卡片上用手指滑动或按住鼠标拖动，擦痕会逐渐消退。' : '')
+              ? t('玻璃效果已关闭，保留背景雾气。')
+              : (ice ? t('冰晶从边缘向内生长。') : t('雾气沿山谷流动，玻璃上逐渐凝露。')) +
+                (s.wipe ? t('在卡片上用手指滑动或按住鼠标拖动，擦痕会逐渐消退。') : '')
     }
     $('windHint').textContent = {
       fog: '',
       frost: '',
-      snow: '沿卡片顶边轻扫可拨落积雪。',
-      rain: '划过玻璃可推开水珠、擦淡水痕。翻页会震落挂水。',
-      leaf: '轻扫停在卡片上的叶子，可以把它重新扬起。',
-      fire: '划过萤火虫，它们会散开再回到附近。',
-      air: '划过画面可带动光里的微尘。',
-      still: '选择动态天气后可使用指尖气流。',
+      snow: t('沿卡片顶边轻扫可拨落积雪。'),
+      rain: t('划过玻璃可推开水珠、擦淡水痕。翻页会震落挂水。'),
+      leaf: t('轻扫停在卡片上的叶子，可以把它重新扬起。'),
+      fire: t('划过萤火虫，它们会散开再回到附近。'),
+      air: t('划过画面可带动光里的微尘。'),
+      still: t('选择动态天气后可使用指尖气流。'),
     }[mode]
     $('reading').textContent =
-      stats.reason +
+      t(stats.reason) +
       ' · ' +
-      modes[stats.preset][0] +
-      (stats.point && stats.preset !== 'still' ? ' · 已采样高光' : '')
+      t(modes[stats.preset][0]) +
+      (stats.point && stats.preset !== 'still' ? t(' · 已采样高光') : '')
     $('autoScene').setAttribute('aria-pressed', String(s.preset === 'auto'))
     for (const btn of $('presets').children)
       btn.setAttribute('aria-pressed', String(btn.dataset.id === s.preset))
@@ -335,14 +336,14 @@ export function initScenes({
     $('cycle').disabled = $('evolving').disabled || !s.evolving
     $('cycleHint').hidden = !canCycle(mode) || !s.cycle || !s.evolving
     $('evolutionHint').textContent = still
-      ? '原片模式下暂停自然演变。'
+      ? t('原片模式下暂停自然演变。')
       : !s.evolving
-        ? '保留原来的天气节奏。'
+        ? t('保留原来的天气节奏。')
         : climate
-          ? '风速影响雾带流动，云影随光线变化。'
+          ? t('风速影响雾带流动，云影随光线变化。')
           : mode === 'rain'
-            ? '风速、雨势和云影随时间起伏。'
-            : '风力与云影随时间变化。'
+            ? t('风速、雨势和云影随时间起伏。')
+            : t('风力与云影随时间变化。')
     $('particleSize').value = s.particleSize
     $('particleText').value = s.particleSize + '%'
     $('particleSize').disabled = still
@@ -354,15 +355,15 @@ export function initScenes({
       b.setAttribute('aria-pressed', String(quality === i)),
     )
     $('qualityHint').textContent = !cfg.weatherEnabled
-      ? '天气已关闭，画质仍适用于磨砂底板。'
+      ? t('天气已关闭，画质仍适用于磨砂底板。')
       : locked
-        ? '系统已开启减少动态效果，动画已暂停。'
+        ? t('系统已开启减少动态效果，动画已暂停。')
         : still
-          ? '原片模式下暂停天气动画。'
-          : '天气目标 ' +
+          ? t('原片模式下暂停天气动画。')
+          : t('天气目标 ') +
             [15, 30, 60][quality] +
-            ' 帧/秒，' +
-            (quality ? '翻页速度独立。' : '暂停推拉，翻页速度独立。')
+            t(' 帧/秒，') +
+            (quality ? t('翻页速度独立。') : t('暂停推拉，翻页速度独立。'))
   }
   for (const [id, [title, sky, tone, drawing]] of Object.entries(modes)) {
     const btn = document.createElement('button')

@@ -1,3 +1,4 @@
+import { t } from '../i18n.js'
 import { depthFor, dropDepth } from '../depth/cache.js'
 import { remember as readWrite } from './storage.js'
 export function initGallery({
@@ -25,7 +26,7 @@ export function initGallery({
   let crop
   const focusKey = key + '.focus.' + place,
     albumKey = key + '.album.' + place
-  const defaultHint = '照片仅保存在当前浏览器，不会上传。'
+
   const clamp = (v) => Math.max(0, Math.min(100, v))
   const album = []
   let active = -1,
@@ -114,7 +115,10 @@ export function initGallery({
     $('periodInput').max = 86400 / prefs.unit
     $('periodUnit').value = String(prefs.unit)
     const strip = $('strip')
-    album.forEach((item, i) => item.button.setAttribute('aria-pressed', String(active === i)))
+    album.forEach((item, i) => {
+      item.button.setAttribute('aria-label', t('显示第 {0} 张', i + 1))
+      item.button.setAttribute('aria-pressed', String(active === i))
+    })
     const selected = album[active]?.button
     if (selected && strip.clientWidth) {
       const x = selected.getBoundingClientRect().left - strip.getBoundingClientRect().left
@@ -128,7 +132,6 @@ export function initGallery({
     album.forEach((item, i) => {
       const btn = document.createElement('button'),
         mini = document.createElement('img')
-      btn.setAttribute('aria-label', '显示第 ' + (i + 1) + ' 张')
       mini.alt = ''
       mini.draggable = false
       mini.loading = 'lazy'
@@ -199,7 +202,7 @@ export function initGallery({
         if (next !== active) return selectPhoto(next, true)
       }
       requested = active
-      sayPhoto('图片无法显示，请换一张可读取的图片。')
+      sayPhoto(t('图片无法显示，请换一张可读取的图片。'))
       planSlide()
       return
     }
@@ -318,8 +321,8 @@ export function initGallery({
         if (ticket === writeVersion)
           sayPhoto(
             items.length
-              ? '浏览器未能保存图库，当前页面仍可播放。'
-              : '背景已移除，未能清除浏览器里的副本。',
+              ? t('浏览器未能保存图库，当前页面仍可播放。')
+              : t('背景已移除，未能清除浏览器里的副本。'),
           )
       })
     return writes
@@ -365,7 +368,7 @@ export function initGallery({
     const additions = []
     try {
       for (const [i, file] of files.entries()) {
-        if (files.length > 1) $('status').textContent = '正在读取 ' + (i + 1) + ' / ' + files.length
+        if (files.length > 1) $('status').textContent = t('正在读取 ') + (i + 1) + ' / ' + files.length
         const item = await preparePhoto(file, Date.now().toString(36) + '-' + ++itemNo)
         if (item) additions.push(item)
       }
@@ -373,7 +376,7 @@ export function initGallery({
       setBusy(false)
     }
     if (!additions.length) {
-      sayPhoto('无法读取图片，请选择 JPG、PNG、WebP 或 AVIF。')
+      sayPhoto(t('无法读取图片，请选择 JPG、PNG、WebP 或 AVIF。'))
       planSlide()
       return
     }
@@ -385,9 +388,9 @@ export function initGallery({
     removed.forEach(releaseEntry)
     saveAlbumState()
     const skipped = files.length - additions.length
-    if (skipped) sayPhoto('已添加 ' + additions.length + ' 张，跳过 ' + skipped + ' 个无法读取的文件。')
+    if (skipped) sayPhoto(t('已添加 {0} 张，跳过 {1} 个无法读取的文件。', additions.length, skipped))
     else {
-      $('status').textContent = defaultHint
+      $('status').textContent = t('照片仅保存在当前浏览器，不会上传。')
     }
     await persistImages()
   }
@@ -412,7 +415,7 @@ export function initGallery({
     }
     releaseEntry(old)
     saveAlbumState()
-    $('status').textContent = defaultHint
+    $('status').textContent = t('照片仅保存在当前浏览器，不会上传。')
     await persistImages()
   }
   function pickFiles(replace) {

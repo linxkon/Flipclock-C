@@ -1,3 +1,4 @@
+import { t, initLanguage } from './i18n.js'
 import { transfers } from './album/transfer.js'
 import './styles/clock.css'
 import './styles/panel.css'
@@ -99,7 +100,7 @@ function size() {
     save()
   }
   const scale = g.hasPhoto ? cfg.photoScale : cfg.scale
-  $('sizeScope').textContent = g.hasPhoto ? '整个相册' : ''
+  $('sizeScope').textContent = g.hasPhoto ? t('整个相册') : ''
   $('scale').value = scale
   $('scaleValue').value = scale + '%'
   const width = Math.max(8, Math.round((Math.max(row, col) * scale * 0.00982) / 2) * 2)
@@ -132,10 +133,10 @@ function render() {
   $('weatherOptions').hidden = !g.hasPhoto || !cfg.weatherEnabled
   $('qualityOptions').hidden = !g.hasPhoto
   $('weatherHint').textContent = !cfg.weatherEnabled
-    ? '所有照片已暂停天气，设置已保留'
+    ? t('所有照片已暂停天气，设置已保留')
     : g.hasPhoto
-      ? '全局开关，效果按照片保存'
-      : '导入照片后可选择天气'
+      ? t('全局开关，效果按照片保存')
+      : t('导入照片后可选择天气')
   $('pick').hidden = g.hasPhoto
   $('tintRow').hidden = !cfg.plates
   $('mode12').setAttribute('aria-pressed', String(!cfg.h24))
@@ -156,7 +157,7 @@ function render() {
 
   $('calendar').hidden = !cfg.date
   $('hour').textContent = cfg.h24 ? '24H' : '12H'
-  $('hour').title = cfg.h24 ? '切换到 12 小时制 (H)' : '切换到 24 小时制 (H)'
+  $('hour').title = cfg.h24 ? t('切换到 12 小时制 (H)') : t('切换到 24 小时制 (H)')
   $('hour').setAttribute('aria-label', $('hour').title)
   $('secs').setAttribute('aria-pressed', String(cfg.seconds))
   tick(false)
@@ -179,7 +180,7 @@ function set(k, v) {
 async function syncWake() {
   if (!navigator.wakeLock) {
     $('wake').disabled = true
-    $('wakeHint').textContent = '当前浏览器不支持屏幕常亮'
+    $('wakeHint').textContent = t('当前浏览器不支持屏幕常亮')
     return
   }
   $('wakeHint').textContent = ''
@@ -197,14 +198,14 @@ async function syncWake() {
     handle.addEventListener('release', () => {
       if (lock !== handle) return
       lock = null
-      if (cfg.wake && !document.hidden) $('wakeHint').textContent = '系统已暂停常亮，可重新开启。'
+      if (cfg.wake && !document.hidden) $('wakeHint').textContent = t('系统已暂停常亮，可重新开启。')
     })
     if (!cfg.wake || document.hidden) {
       lock = null
       await handle.release()
     }
   } catch {
-    $('wakeHint').textContent = '浏览器未允许常亮，请检查省电或权限设置。'
+    $('wakeHint').textContent = t('浏览器未允许常亮，请检查省电或权限设置。')
   } finally {
     requesting = false
   }
@@ -226,13 +227,16 @@ async function fullscreen() {
     else if (enter) await enter.call(root)
     else throw Error()
   } catch {
-    show('全屏不可用，请使用浏览器的全屏功能')
+    show(t('全屏不可用，请使用浏览器的全屏功能'))
   }
 }
-function fullState() {
+function syncFullscreenButton() {
   $('corners').setAttribute('d', isFull() ? 'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5' : fullPath)
-  $('full').title = isFull() ? '退出全屏 (F)' : '全屏 (F)'
+  $('full').title = isFull() ? t('退出全屏 (F)') : t('全屏 (F)')
   $('full').setAttribute('aria-label', $('full').title)
+}
+function fullState() {
+  syncFullscreenButton()
   size()
 }
 function reveal() {
@@ -387,6 +391,14 @@ window.addEventListener('focus', () => {
 window.addEventListener('pageshow', () => {
   tick(false)
   size()
+})
+initLanguage($('language'), () => {
+  $('status').textContent = t('照片仅保存在当前浏览器，不会上传。')
+  $('note').hidden = true
+  render()
+  syncFullscreenButton()
+  g.syncGallery()
+  syncWake()
 })
 render()
 reveal()

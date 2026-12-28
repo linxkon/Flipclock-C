@@ -18,7 +18,7 @@ test('V5.8 scheduler, original flipping and reviewed glass styling retain byte s
     'b50be245d622705f66f28e48641f7390cfa5637446c2d478692c1512ebfd671b',
   )
   const expected = {
-    'clock/clock.js': '64bd85134e1089fc70d274c05f00fac11126a4d3b7f07679c7d6e9725218d360',
+    'clock/clock.js': 'ab0815c0249800f2132da0caf1713af22f9381f3fad4c10386dc09e8b58f01bb',
     'clock/flip.js': '8ac5ea20482d86203de0197c09dd966283f802ba91a310daf15ad2cca6051f20',
     'styles/clock.css': 'be313cfef5fcdfdaef9bbc50d21b466eced0123d51ce91eb1fb08cdac23d8986',
   }

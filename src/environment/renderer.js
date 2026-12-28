@@ -1,3 +1,4 @@
+import { t } from '../i18n.js'
 import { pixelRatios } from '../scenes/budget.js'
 import { bindClouds } from '../climate/clouds.js'
 import { seasonal, CanvasValley } from '../climate/valley.js'
@@ -581,7 +582,7 @@ export class Compositor {
       return layer
     })
     this.views = this.layers.map((c) => new CanvasView(c))
-    this.$('engine').textContent = 'Canvas 2D 兼容模式'
+    this.$('engine').textContent = t('Canvas 2D 兼容模式')
   }
   // Retain the context for reuse. Dispose resources owned by this view
   // only. During a blend the outgoing pass still owns the shared canvas.

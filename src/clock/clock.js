@@ -1,4 +1,6 @@
+import { t } from '../i18n.js'
 import { durations, paintTurn, hinge } from './flip.js'
+const englishDate = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip }) {
   let timer,
     deadline = 0
@@ -118,11 +120,14 @@ export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip
       (cfg.h24 ? '' : ' ' + hour.slice(2))
     if (clock.getAttribute('aria-label') !== label) {
       clock.setAttribute('aria-label', label)
-      document.title = label + ' · 折时'
     }
+    const title = label + t(' · 折时')
+    if (document.title !== title) document.title = title
     if (cfg.date) {
       const text =
-        now.getMonth() + 1 + ' 月 ' + now.getDate() + ' 日　星期' + '日一二三四五六'[now.getDay()]
+        document.documentElement.lang === 'en'
+          ? englishDate.format(now)
+          : now.getMonth() + 1 + ' 月 ' + now.getDate() + ' 日　星期' + '日一二三四五六'[now.getDay()]
       if ($('calendar').textContent !== text) $('calendar').textContent = text
     }
     if (!document.hidden) timer = setTimeout(tick, Math.max(0, deadline + 8 - Date.now()))
@@ -136,8 +141,8 @@ export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip
     })
     $('replay').disabled = reduce.matches
     $('speedHint').textContent = reduce.matches
-      ? '系统已开启减少动态效果'
-      : durations[cfg.tempo] + ' 毫秒'
+      ? t('系统已开启减少动态效果')
+      : durations[cfg.tempo] + t(' 毫秒')
   }
   return { tick, replayFlip, syncTempo, tempoButtons, createTile }
 }

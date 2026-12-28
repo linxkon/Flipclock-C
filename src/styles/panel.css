@@ -566,3 +566,25 @@ body.drag:after {
     width: 60px;
   }
 }
+
+html:lang(en) body.drag:after {
+  content: 'Drop to set as background';
+}
+html:lang(en) #panel header .seg button {
+  flex: auto;
+}
+html:lang(en) .preset {
+  padding-inline: 0;
+}
+@media (max-width: 380px) {
+  html:lang(en) #panel header {
+    gap: 6px;
+  }
+  html:lang(en) #panel .seg button {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  html:lang(en) #positionBar > button {
+    padding-inline: 7px;
+  }
+}

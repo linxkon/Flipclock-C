@@ -1,3 +1,4 @@
+import { t } from '../i18n.js'
 import { projectReceivers } from './receivers.js'
 import { seasonal } from '../climate/valley.js'
 import { sampleDepth } from '../depth/project.js'
@@ -99,7 +100,7 @@ export class Weather {
     this.renderer ??= new Compositor(this.$)
     this.$('engine').textContent = this.renderer.views[0].renderer
       ? 'Three.js · WebGL 2'
-      : 'Canvas 2D 兼容模式'
+      : t('Canvas 2D 兼容模式')
     this.renderer.configure(w, h, q, mode, stats, { ...options, paper })
     if (seasonal(mode)) return
     const count = clamp(
