@@ -1,0 +1,146 @@
+name: Publish FlipClock release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: flipclock-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      tag: ${{ steps.version.outputs.tag }}
+      title: ${{ steps.version.outputs.title }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable major.minor.patch version, got $version" >&2
+            exit 1
+          fi
+          tag="v$version"
+          display="V${version%.0}"
+          if [[ "$version" != *.0 ]]; then display="V$version"; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "title=FlipClock $display" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
+            echo "Release $tag already exists; skipping."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install dependencies
+        if: steps.version.outputs.publish == 'true'
+        run: npm ci
+      - name: Run tests
+        if: steps.version.outputs.publish == 'true'
+        run: npm test
+      - name: Build single-file HTML
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          rm -rf dist
+          npm run build
+      - name: Prepare release files
+        if: steps.version.outputs.publish == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          artifact=$(node -p "require('./artifact.cjs')")
+          test -s "$artifact"
+          mkdir -p release-bundle
+          cp "$artifact" release-bundle/
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ["RELEASE_TAG"][1:]
+          display = "V" + (version[:-2] if version.endswith(".0") else version)
+          source = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/blob/{os.environ['GITHUB_SHA']}/"
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          match = re.search(
+              rf"^## {re.escape(display)}(?=\s|$)[^\n]*\n(.*?)(?=^## |\Z)",
+              changelog,
+              re.MULTILINE | re.DOTALL,
+          )
+          notes = match.group(1).strip() if match else ""
+          notes = re.sub(r"\]\((?!https?://|#|mailto:)([^)\s]+)\)", lambda m: "](" + source + m.group(1) + ")", notes)
+          notes += f"\n\n[完整更新日志]({source}CHANGELOG.md)\n\n"
+          notes += "下载 Assets 中的 HTML 文件即可离线使用。\n"
+          Path("release-bundle/release-notes.md").write_text(notes, encoding="utf-8")
+          PY
+      - name: Upload release bundle
+        if: steps.version.outputs.publish == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: flipclock-release
+          path: release-bundle
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: flipclock-release
+          path: release-bundle
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          TITLE: ${{ needs.build.outputs.title }}
+        shell: bash
+        run: |
+          if gh release view "$TAG" --json isDraft >/dev/null 2>&1; then
+            echo "Release $TAG already exists; skipping."
+            exit 0
+          fi
+          # Never attach a build to a tag that points to a different revision.
+          refs=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG" "refs/tags/$TAG^{}")
+          if [[ -n "$refs" ]]; then
+            target=$(printf '%s\n' "$refs" | tail -n 1 | cut -f 1)
+            if [[ "$target" != "$GITHUB_SHA" ]]; then
+              echo "Tag $TAG exists at $target, not $GITHUB_SHA; refusing to overwrite." >&2
+              exit 1
+            fi
+          fi
+          shopt -s nullglob
+          assets=(release-bundle/FlipClock-V*.html)
+          if [[ ${#assets[@]} -ne 1 ]]; then
+            echo "Expected exactly one built HTML file" >&2
+            exit 1
+          fi
+          gh release create "$TAG" "${assets[0]}" \
+            --target "$GITHUB_SHA" \
+            --title "$TITLE" \
+            --notes-file release-bundle/release-notes.md
