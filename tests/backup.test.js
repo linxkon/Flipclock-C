@@ -33,3 +33,19 @@ test('truncation, substitutions, invalid settings and trailing data fail validat
     await assert.rejects(unpack(bad, source.settings))
   }
 })
+
+test('legacy weather is calibrated once and new slider values survive backup and restore', async () => {
+  const scenes = {
+    a: { preset: 'air', strength: 83, particleSize: 170 },
+    b: { preset: 'frost', calibrated: true, strength: 55, frostCover: 85 },
+  }
+  const restored = await unpack(await pack({ ...source, scenes }), source.settings)
+  const [air, frost] = restored.items.map(({ id }) => restored.scenes[id])
+  assert.equal(air.strength, 50)
+  assert.equal(air.particleSize, 100)
+  assert.equal(air.dew, 50)
+  assert.equal(frost.strength, 55)
+  assert.equal(frost.frostCover, 85)
+  const again = await unpack(await pack(restored), source.settings)
+  assert.deepEqual(Object.values(again.scenes), [air, frost])
+})

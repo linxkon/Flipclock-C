@@ -445,27 +445,59 @@ body.drag:after {
   scrollbar-color: #ffffff26 transparent;
   overflow-x: auto;
   overscroll-behavior: contain;
-  padding: 2px 0;
+  padding: 6px 4px 2px 0;
 }
-#strip button,
+#strip > div {
+  position: relative;
+  flex: none;
+}
+#strip .removePhoto {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #ffffff70;
+  border-radius: 50%;
+  background: #161618ed;
+  color: white;
+  font: 18px/1 sans-serif;
+  display: grid;
+  place-items: center;
+}
+#strip .removePhoto:hover { background: #a32e36 }
+#strip button[aria-pressed],
 #addPhotos {
   flex: none;
-  width: 48px;
-  height: 43px;
+  width: 60px;
+  height: 52px;
   border-radius: 10px;
 }
-#strip button {
+#strip button[aria-pressed] {
   padding: 2px;
   border: 1.5px solid transparent;
   opacity: 0.7;
   transition: opacity 0.18s;
 }
 #strip button[aria-pressed='true'],
-#strip button:hover {
+#strip button[aria-pressed]:hover {
   opacity: 1;
 }
 #strip button[aria-pressed='true'] {
   border-color: #fff;
+}
+#strip .video::after {
+  content: '▶';
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  width: 17px;
+  border-radius: 50%;
+  font: 10px/17px sans-serif;
+  text-align: center;
+  color: white;
+  background: #000a;
 }
 #strip img {
   width: 100%;
@@ -570,14 +602,42 @@ body.drag:after {
 html:lang(en) body.drag:after {
   content: 'Drop to set as background';
 }
-html:lang(en) #panel header .seg button {
+#siteInfo dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+  margin: 6px 0 12px;
+}
+#siteInfo dt {
+  color: #d7dce5;
+}
+#siteInfo dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#releaseNotes ul {
+  margin: 0 0 6px;
+  padding-left: 1.4em;
+  color: #c0c0c6;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#releaseNotes li + li {
+  margin-top: 6px;
+}
+#panel header .seg button {
   flex: auto;
+  white-space: normal;
+  padding-inline: 6px;
+  text-wrap: balance;
 }
 html:lang(en) .preset {
   padding-inline: 0;
 }
 @media (max-width: 380px) {
-  html:lang(en) #panel header {
+  #panel header {
     gap: 6px;
   }
   html:lang(en) #panel .seg button {
@@ -588,3 +648,39 @@ html:lang(en) .preset {
     padding-inline: 7px;
   }
 }
+#logActions .seg {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+#logActions button { flex: 1; }
+#logStatus { overflow-wrap: anywhere; user-select: text; }
+#installApp {
+  margin: 6px 0;
+  min-height: 44px;
+  font-weight: 500;
+}
+#installApp:disabled { color: #bcbec5; cursor: default; }
+#installHelp small { margin: 4px 0 8px; }
+@media not all and (any-pointer: coarse) {
+  .touchHint { display: none; }
+}
+
+#sources { margin-bottom: 10px }
+#nasOptions a { color: #cad8ef; font-size: 13px; text-decoration: none; padding: 8px 0 }
+#nasOptions { margin-bottom: 6px }
+#folderTree { max-height: min(36vh, 310px); overflow: auto; scrollbar-width: thin }
+#folderTree div, #folderTree label { display:flex; align-items:center; gap:8px }
+#folderTree div { min-height:44px; border-top:1px solid #ffffff0b }
+#folderTree label { flex:1; min-width:0; cursor:pointer; min-height:44px }
+#folderTree span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#folderTree small { margin-left:auto; padding-right:4px; font-variant-numeric:tabular-nums }
+#folderTree img { width:32px; height:32px; object-fit:cover; background:#ffffff0b; border-radius:7px }
+#folderTree button { width:26px; height:40px; font-size:19px; color:#cbd2db }
+#folderTree input { appearance:auto; -webkit-appearance:auto; width:16px; height:16px; flex:none; accent-color:#d1e3ff }
+#folderTree input::before { display:none }
+#applyFolders { margin:8px 0; background:#ffffff18 }
+#applyFolders:disabled { opacity:.45 }
+#nasMessage:not(:empty) { padding-bottom:8px }
+html[data-nas] #uploadLogs,
+html[data-remote] :is(#pick, #addPhotos, #replace, #backupPanel, #strip .removePhoto) { display:none !important }

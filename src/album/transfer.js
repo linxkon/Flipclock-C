@@ -1,5 +1,5 @@
 import { t } from '../i18n.js'
-import { remember, restoreData } from './storage.js'
+import { remember, restoreData, originals } from './storage.js'
 import { pack, unpack } from './backup.js'
 
 export function transfers({ $, g, key, cfg, defaults, panel, sceneState, show }) {
@@ -23,10 +23,11 @@ export function transfers({ $, g, key, cfg, defaults, panel, sceneState, show })
     const saved = await remember(path, 'get')
     if (!saved?.items?.length) throw Error()
     const prefs = JSON.parse(localStorage.getItem(prefix + path))
+    prefs.current = JSON.parse(localStorage.getItem(key + '.cursor.' + path)) || prefs.current
     const scenes = JSON.parse(localStorage.getItem(prefix + path + '.scenes4')) || {}
     const photoScale = scenes[prefs.current]?.scale || cfg.photoScale || 52
     return pack({
-      items: saved.items,
+      items: await originals(path, saved.items),
       prefs,
       scenes,
       quality: sceneState().quality,
@@ -47,7 +48,7 @@ export function transfers({ $, g, key, cfg, defaults, panel, sceneState, show })
       await g.flushed()
       await action()
     } catch (err) {
-      report(t('操作失败，请检查备份格式、照片和浏览器存储空间。'))
+      report(t('操作失败，请检查备份格式、文件和浏览器存储空间。'))
     } finally {
       panel.inert = false
       g.setBusy(false)
@@ -56,14 +57,19 @@ export function transfers({ $, g, key, cfg, defaults, panel, sceneState, show })
   }
   $('exportAlbum').onclick = () =>
     run(async () => {
-      report(t('正在打包照片与设置…'))
-      const file = await pack({ settings: cfg, items: g.album, prefs: g.prefs, ...sceneState() })
+      report(t('正在打包文件与设置…'))
+      const file = await pack({
+        settings: cfg,
+        items: await originals(location.pathname, g.album),
+        prefs: g.prefs,
+        ...sceneState(),
+      })
       const a = document.createElement('a')
       a.href = URL.createObjectURL(file)
       a.download = 'FlipClock-' + new Date().toISOString().slice(0, 10) + '.flipclock'
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 60000)
-      report(t('已请求下载备份，含 {0} 张原图。请妥善保管。', g.album.length))
+      report(t('已请求下载备份，含 {0} 个原文件。请妥善保管。', g.album.length))
     })
   function restore(source) {
     return run(async () => {
@@ -71,17 +77,15 @@ export function transfers({ $, g, key, cfg, defaults, panel, sceneState, show })
       const data = await unpack(await source(), defaults)
       const items = []
       for (const { id, blob } of data.items) {
-        report(t('正在检查照片 ') + (items.length + 1) + ' / ' + data.items.length)
-        const item = await g.preparePhoto(blob, id)
+        report(t('正在检查文件 ') + (items.length + 1) + ' / ' + data.items.length)
+        const item = await g.preparePhoto(blob, id, data.items.length > 3)
         if (!item) throw Error()
-        items.push({ id, blob, thumb: item.thumb })
-        URL.revokeObjectURL(item.url)
-        URL.revokeObjectURL(item.thumbURL)
+        items.push(item)
       }
       if (
         !confirm(
           t(
-            '将用备份中的 {0} 张照片和设置替换当前相册（{1} 张）及全局设置。建议先导出当前备份。继续恢复？',
+            '将用备份中的 {0} 个文件和设置替换当前相册（{1} 项）及全局设置。建议先导出当前备份。继续恢复？',
             items.length,
             g.album.length,
           ),
@@ -94,6 +98,7 @@ export function transfers({ $, g, key, cfg, defaults, panel, sceneState, show })
         [key]: data.settings,
         [key + '.quality4']: data.quality,
         [g.albumKey]: data.prefs,
+        [g.cursorKey]: data.prefs.current,
         [g.albumKey + '.scenes4']: data.scenes,
       })
       location.reload()

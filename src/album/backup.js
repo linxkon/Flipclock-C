@@ -1,8 +1,10 @@
-// The header is UTF-8, followed by original image bytes in album order.
-// Keeping the images as Blob slices avoids a second base64 copy of the album.
+import { legacyWeatherDefaults, restoreWeather, weatherDefaults } from '../scenes/weatherSettings.js'
+
+// The header is UTF-8, followed by original media bytes in album order.
+// Keeping the originals as Blob slices avoids a second base64 copy of the album.
 const signature = 'FlipClock/1\n'
 const limit = 8 * 1024 * 1024
-const validImage = /^image\/(jpeg|png|webp|avif|heic|heif)$/i
+const validMedia = /^(image\/(jpeg|png|webp|avif|heic|heif)|video\/(mp4|webm))$/i
 function check(value) {
   if (!value) throw Error('Invalid FlipClock backup')
 }
@@ -10,10 +12,11 @@ const table = Uint32Array.from({ length: 256 }, (_, v) => {
   for (let b = 0; b < 8; b++) v = (v >>> 1) ^ (v & 1 ? 0xedb88320 : 0)
   return v
 })
-async function checksum(blob) {
+async function checksum(blob, parts) {
   let crc = -1
   for (let start = 0; start < blob.size; start += 1048576) {
     const chunk = await blob.slice(start, start + 1048576).arrayBuffer()
+    if (parts) parts.push(new Blob([chunk]))
     for (const byte of new Uint8Array(chunk)) crc = table[(crc ^ byte) & 255] ^ (crc >>> 8)
   }
   return ~crc >>> 0
@@ -104,7 +107,7 @@ export async function unpack(file, defaults) {
   for (const [i, { type, size, point, scene, crc }] of photos.entries()) {
     check(
       typeof type === 'string' &&
-        validImage.test(type) &&
+        validMedia.test(type) &&
         Number.isSafeInteger(size) &&
         size > 0 &&
         pos + size <= file.size,
@@ -116,26 +119,19 @@ export async function unpack(file, defaults) {
     )
     const id = batch + '-' + i
     const s = pick(scene, {
-      preset: 'auto',
-      strength: 55,
-      particleSize: 100,
-      dew: 72,
-      frostCover: 85,
-      wipe: true,
-      zoom: true,
-      parallax: true,
-      gust: true,
-      touchWind: true,
-      evolving: true,
-      cycle: false,
+      ...(scene.calibrated ? weatherDefaults : legacyWeatherDefaults),
+      ...(scene.strength != null && { strength: 50 }),
     })
     check(['auto', 'still', 'air', 'rain', 'snow', 'leaf', 'fire', 'fog', 'frost'].includes(s.preset))
-    scenes[id] = s
+    scenes[id] = restoreWeather(s)
     prefs.points[id] = point
     if (i === current) prefs.current = id
     const blob = file.slice(pos, pos + size, type)
-    check((await checksum(blob)) === crc)
-    items.push({ id, blob })
+    // WebKit can lose a File slice's offset when IndexedDB persists it.
+    // Reuse the verified chunks there, keeping zero-copy slices elsewhere.
+    const parts = globalThis.navigator?.vendor?.startsWith('Apple') ? [] : null
+    check((await checksum(blob, parts)) === crc)
+    items.push({ id, blob: parts ? new Blob(parts, { type }) : blob })
     pos += size
   }
   check(pos === file.size)

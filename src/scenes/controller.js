@@ -7,6 +7,7 @@ import { GLASS_RADIUS } from '../environment/plate.js'
 import { lightProbe, displayRGB } from '../environment/lighting.js'
 import { backdrop, cardLight } from './compensation.js'
 import { analyse, region, withLighting } from './analyze.js'
+import { restoreWeather, sliderStrength, weatherDefaults, weatherStrength } from './weatherSettings.js'
 import { makeMotion, mouseCap } from './motion.js'
 export function initScenes({
   $,
@@ -93,40 +94,19 @@ export function initScenes({
   const limit = (v, max = 1) => Math.min(max, Math.max(0, v))
   try {
     const data = JSON.parse(localStorage.getItem(sceneKey))
-    if (data && typeof data === 'object') Object.assign(scenes, data)
+    if (data && typeof data === 'object')
+      for (const [id, scene] of Object.entries(data))
+        if (scene && typeof scene === 'object') scenes[id] = restoreWeather(scene)
     const q = localStorage.getItem(qualityKey)
     if (['0', '1', '2'].includes(q)) quality = Number(q)
   } catch {}
-  function weatherDefaults() {
-    return {
-      preset: 'auto',
-      strength: 55,
-      particleSize: 100,
-      dew: 72,
-      frostCover: 85,
-      wipe: true,
-      zoom: true,
-      parallax: true,
-      gust: true,
-      touchWind: true,
-      evolving: true,
-      cycle: false,
-    }
-  }
-  function newScene() {
-    return weatherDefaults()
+  // Browsing a large album should only store scenes the user has edited.
+  function editableScene() {
+    const id = g.album[g.active]?.id
+    return id ? (scenes[id] ??= { ...weatherDefaults }) : { ...weatherDefaults }
   }
   function currentScene() {
-    const id = g.album[g.active]?.id
-    if (!id) return newScene()
-    const s = (scenes[id] ??= newScene())
-    if (!Number.isFinite(s.dew)) s.dew = 72
-    if (!Number.isFinite(s.frostCover)) s.frostCover = 85
-    if (typeof s.evolving !== 'boolean') s.evolving = true
-    if (typeof s.cycle !== 'boolean') s.cycle = false
-    if (typeof s.wipe !== 'boolean') s.wipe = true
-    if (!Number.isFinite(s.particleSize)) s.particleSize = 100
-    return s
+    return scenes[g.album[g.active]?.id] ?? weatherDefaults
   }
   function saveScenes() {
     try {
@@ -141,6 +121,7 @@ export function initScenes({
     sceneTimer = setTimeout(refreshStage, 100)
   }
   function placeClock(pos) {
+    if (!cfg.clockVisible) return
     const { W, H, w, h, marginX, marginY } = frameBox
     const x = marginX + pos[0] * Math.max(0, W - w - 2 * marginX),
       y = marginY + pos[1] * Math.max(0, H - h - 2 * marginY)
@@ -189,6 +170,18 @@ export function initScenes({
       el.tintBoost = tint - cfg.tint / 100
     }
   }
+  function samplePhoto(image, crop, x, y) {
+    const key = [image.src, innerWidth, innerHeight, x, y, cfg.blur].join('|')
+    if (samples.has(key)) return samples.get(key)
+    try {
+      const result = analyse(image, crop, cfg)
+      if (samples.size >= 5) samples.delete(samples.keys().next().value)
+      samples.set(key, result)
+      return result
+    } catch {
+      return { preset: 'still', reason: '保留原色' }
+    }
+  }
   function refreshStage() {
     const W = $('stage').clientWidth,
       H = $('stage').clientHeight,
@@ -215,24 +208,17 @@ export function initScenes({
       syncMotion()
       return
     }
-    const next = [g.paper.src, innerWidth, innerHeight, g.focusX, g.focusY, cfg.blur].join('|')
-    stats = samples.get(next)
-    if (!stats) {
-      try {
-        stats = analyse(g.paper, g.crop, cfg)
-        if (samples.size >= 5) samples.delete(samples.keys().next().value)
-        samples.set(next, stats)
-      } catch {
-        stats = { preset: 'still', reason: '保留原色' }
-      }
-    }
+    // Without a static sourceRect, the clock uses live CSS backdrop blur.
+    stats = g.isVideo
+      ? { preset: 'still', reason: '保留原色' }
+      : samplePhoto(g.paper, g.crop, g.focusX, g.focusY)
     const s = currentScene()
-    mode = !cfg.weatherEnabled
+    mode = g.isVideo || !cfg.weatherEnabled
       ? 'still'
       : s.preset === 'auto' || !Object.prototype.hasOwnProperty.call(modes, s.preset)
         ? stats.preset
         : s.preset
-    const active = !!stats.data && mode !== 'still' && s.strength > 0 && !reduce.matches
+    const active = !!stats.data && mode !== 'still' && s.strength !== 0 && !reduce.matches
     if (active && enabled('lighting')) stats = withLighting(stats)
     compensate = active && enabled('background')
     look = backdrop(cfg.shade, compensate ? lightProbe(stats) : null)
@@ -242,12 +228,13 @@ export function initScenes({
     syncMotion()
   }
   function updateScene(fields) {
-    Object.assign(currentScene(), fields)
+    Object.assign(editableScene(), fields)
     saveScenes()
     size()
   }
   function syncSceneControls() {
     const s = currentScene(),
+      strength = sliderStrength(mode, s),
       still = mode === 'still',
       locked = reduce.matches
     const map = g.depth
@@ -255,7 +242,7 @@ export function initScenes({
       ? t('已关闭')
       : !map
         ? t('已回退')
-        : still || locked || !s.strength
+        : still || locked || !strength
           ? t('已暂停')
           : map.confidence < 0.08
             ? t('遮挡已暂停')
@@ -282,7 +269,7 @@ export function initScenes({
     }
     const climate = seasonal(mode)
     $('particleRow').hidden = climate
-    $('climateControls').hidden = !climate
+    $('climateControls').hidden = !climate || !cfg.clockVisible
     for (const id of ['gustRow', 'windRow', 'windHint']) $(id).hidden = climate
     $('motionLabel').textContent = climate ? t('自然演变、推拉与视差') : t('自然演变、气流与视差')
     if (climate) {
@@ -291,7 +278,7 @@ export function initScenes({
       $('coverLabel').textContent = ice ? t('冰晶强度') : t('玻璃凝露')
       $('cover').value = cover
       $('coverText').value = cover + '%'
-      $('cover').disabled = locked || !cfg.plates || !s.strength
+      $('cover').disabled = locked || !cfg.plates || !strength
       $('wipe').checked = s.wipe
       $('wipe').disabled = $('cover').disabled || !cover
       $('enableGlass').hidden = cfg.plates
@@ -299,7 +286,7 @@ export function initScenes({
         ? t('系统已开启减少动态效果。')
         : !cfg.plates
           ? t('纯数字模式只显示背景。开启磨砂底板后可体验擦拭。')
-          : !s.strength
+          : !strength
             ? t('提高天气强度可恢复效果。')
             : !cover
               ? t('玻璃效果已关闭，保留背景雾气。')
@@ -330,7 +317,7 @@ export function initScenes({
         locked || still || (k === 'zoom' && quality === 0) || (k === 'parallax' && !mouseCap.matches)
     }
     $('evolving').checked = s.evolving
-    $('evolving').disabled = locked || still || !s.strength
+    $('evolving').disabled = locked || still || !strength
     $('cycleRow').hidden = !canCycle(mode)
     $('cycle').checked = s.cycle
     $('cycle').disabled = $('evolving').disabled || !s.evolving
@@ -347,10 +334,10 @@ export function initScenes({
     $('particleSize').value = s.particleSize
     $('particleText').value = s.particleSize + '%'
     $('particleSize').disabled = still
-    $('strength').value = s.strength
+    $('strength').value = strength
     $('strength').disabled = still
-    $('strengthText').value = s.strength + '%'
-    $('previewAir').disabled = locked
+    $('strengthText').value = strength + '%'
+    $('previewAir').disabled = locked || !cfg.clockVisible
     ;[...document.querySelectorAll('.quality button')].forEach((b, i) =>
       b.setAttribute('aria-pressed', String(quality === i)),
     )
@@ -389,10 +376,10 @@ export function initScenes({
     },
   })
   $('autoScene').onclick = () => updateScene({ preset: 'auto' })
-  $('resetScene').onclick = () => updateScene(weatherDefaults())
+  $('resetScene').onclick = () => updateScene({ ...weatherDefaults, strength: undefined })
   $('previewAir').onclick = replayFlip
   $('particleSize').oninput = (e) => {
-    currentScene().particleSize = +e.target.value
+    editableScene().particleSize = +e.target.value
     $('particleText').value = e.target.value + '%'
     syncMotion()
     saveScenes()
@@ -415,7 +402,7 @@ export function initScenes({
     const sun = mode === 'air' || (mode === 'rain' && scene.evolving && scene.cycle)
     const source = sun ? stats?.sun : stats?.point,
       b = $('bloom'),
-      amount = currentScene().strength / 100
+      amount = weatherStrength(sun ? 'air' : mode, scene) / 100
     const on = g.hasPhoto && mode !== 'still' && amount > 0 && !reduce.matches
     const probe = on ? lightProbe(stats) : null
     const p =
@@ -465,7 +452,7 @@ export function initScenes({
     document.body.classList.toggle('autumn', on && mode === 'leaf')
     const radius = GLASS_RADIUS
     const key =
-      on && cfg.plates && mode !== 'leaf' && mode !== 'fire'
+      on && cfg.clockVisible && cfg.plates && mode !== 'leaf' && mode !== 'fire'
         ? [mode, radius, tiles.length, tiles[0].el.offsetWidth, p?.x, p?.color, probe.sky.join()].join(
             ':',
           )
@@ -560,6 +547,10 @@ export function initScenes({
     sceneState: () => ({ scenes, quality }),
     refreshStage,
     queueSample,
+    prepareScene(image, crop, x, y) {
+      const sample = samplePhoto(image, crop, x, y)
+      if (cfg.weatherEnabled && !reduce.matches && enabled('lighting')) withLighting(sample)
+    },
     editor,
     forget(id) {
       samples.clear()

@@ -1,3 +1,7 @@
+import { version } from '../package.json'
+import { initInstall, standaloneApple } from './install.js'
+import { initDiagnostics } from './diagnostics.js'
+import { initSiteStats } from './siteStats.js'
 import { t, initLanguage } from './i18n.js'
 import { transfers } from './album/transfer.js'
 import './styles/clock.css'
@@ -16,6 +20,7 @@ const defaults = {
   date: false,
   plates: true,
   wake: false,
+  clockVisible: true,
   scale: 96,
   photoScale: 0,
   light: 100,
@@ -58,25 +63,35 @@ const g = initGallery({
   forget: (id) => forget(id),
   isPositioning: () => editor.active,
   queueSample: () => queueSample(),
+  prepareScene: (...args) => prepareScene(...args),
   openPanel,
 })
-const { syncMotion, flip, currentScene, sceneState, refreshStage, queueSample, editor, forget } =
-  initScenes({
-    $,
-    g,
-    clock,
-    tiles,
-    cfg,
-    key,
-    display,
-    reduce,
-    panel,
-    show,
-    size,
-    replayFlip,
-    onMotionChange,
-    save,
-  })
+const {
+  syncMotion,
+  flip,
+  currentScene,
+  sceneState,
+  refreshStage,
+  queueSample,
+  prepareScene,
+  editor,
+  forget,
+} = initScenes({
+  $,
+  g,
+  clock,
+  tiles,
+  cfg,
+  key,
+  display,
+  reduce,
+  panel,
+  show,
+  size,
+  replayFlip,
+  onMotionChange,
+  save,
+})
 
 let idleTimer,
   notice,
@@ -84,6 +99,10 @@ let idleTimer,
   requesting = false
 function size() {
   g.positionPhoto()
+  $('weatherOptions').hidden = !g.hasPhoto || g.isVideo || !cfg.weatherEnabled
+  $('qualityOptions').hidden = !g.hasPhoto || g.isVideo
+  $('weatherGroup').hidden = g.isVideo
+  $('videoHint').hidden = !g.isVideo
   const w = $('stage').clientWidth,
     h = $('stage').clientHeight,
     n = tiles.length,
@@ -130,14 +149,14 @@ function render() {
   }
   document.body.classList.toggle('photo', g.hasPhoto)
   $('edits').hidden = !g.hasPhoto
-  $('weatherOptions').hidden = !g.hasPhoto || !cfg.weatherEnabled
-  $('qualityOptions').hidden = !g.hasPhoto
   $('weatherHint').textContent = !cfg.weatherEnabled
     ? t('所有照片已暂停天气，设置已保留')
     : g.hasPhoto
       ? t('全局开关，效果按照片保存')
       : t('导入照片后可选择天气')
   $('pick').hidden = g.hasPhoto
+  display.hidden = !cfg.clockVisible
+  $('editPosition').disabled = !cfg.clockVisible
   $('tintRow').hidden = !cfg.plates
   $('mode12').setAttribute('aria-pressed', String(!cfg.h24))
   $('mode24').setAttribute('aria-pressed', String(cfg.h24))
@@ -220,6 +239,7 @@ function isFull() {
   return document.fullscreenElement || document.webkitFullscreenElement
 }
 async function fullscreen() {
+  if (standaloneApple() && !isFull()) return
   const root = document.documentElement,
     enter = root.requestFullscreen || root.webkitRequestFullscreen
   try {
@@ -231,6 +251,8 @@ async function fullscreen() {
   }
 }
 function syncFullscreenButton() {
+  const hide = standaloneApple() && !isFull()
+  $('full').hidden = $('fullLabel').hidden = $('fullKey').hidden = hide
   $('corners').setAttribute('d', isFull() ? 'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5' : fullPath)
   $('full').title = isFull() ? t('退出全屏 (F)') : t('全屏 (F)')
   $('full').setAttribute('aria-label', $('full').title)
@@ -247,19 +269,23 @@ function reveal() {
       document.body.classList.add('idle')
   }, 3200)
 }
-function openPanel(photo, weather = false) {
+const settingsPages = { clockTab: 'timePage', bgTab: 'photoPage', systemTab: 'systemPage' }
+$('appVersion').textContent = 'V' + version
+
+function openPanel(tab, weather = false) {
   g.pauseSlides()
-  $('timePage').hidden = photo
-  $('photoPage').hidden = !photo
-  $('clockTab').setAttribute('aria-pressed', String(!photo))
-  $('bgTab').setAttribute('aria-pressed', String(photo))
+  for (const [button, page] of Object.entries(settingsPages)) {
+    $(page).hidden = button !== tab
+    $(button).setAttribute('aria-pressed', String(button === tab))
+  }
   document.body.classList.add('editing')
   if (!panel.open) panel.showModal()
-  $(photo ? 'bgTab' : 'clockTab').focus({ preventScroll: true })
+  $(tab).focus({ preventScroll: true })
   panel.scrollTop = 0
   size()
-  if (photo) g.syncGallery()
-  if (weather) $('weatherGroup').scrollIntoView({ block: 'start' })
+  if (tab === 'bgTab') g.syncGallery()
+  if (tab === 'systemTab') stats?.report()
+  if (weather) $(g.isVideo ? 'videoHint' : 'weatherGroup').scrollIntoView({ block: 'start' })
 }
 tempoButtons.forEach(
   (id, i) =>
@@ -282,8 +308,7 @@ function onMotionChange() {
 reduce.addEventListener?.('change', () => tick(false))
 for (const k in cfg)
   if ($(k)) $(k).oninput = (e) => set(k, e.target.type === 'range' ? +e.target.value : e.target.checked)
-$('clockTab').onclick = () => openPanel(false)
-$('bgTab').onclick = () => openPanel(true)
+for (const tab of Object.keys(settingsPages)) $(tab).onclick = () => openPanel(tab)
 $('mode12').onclick = () => set('h24', false)
 $('mode24').onclick = () => set('h24', true)
 $('enableGlass').onclick = $('frost').onclick = () => set('plates', true)
@@ -299,8 +324,8 @@ $('reset').onclick = () => {
 $('hour').onclick = () => set('h24', !cfg.h24)
 $('secs').onclick = () => set('seconds', !cfg.seconds)
 $('full').onclick = fullscreen
-$('setup').onclick = () => openPanel(false)
-$('wall').onclick = () => openPanel(true)
+$('setup').onclick = () => openPanel('clockTab')
+$('wall').onclick = () => openPanel('bgTab')
 $('close').onclick = () => panel.close()
 panel.onclose = () => {
   document.body.classList.remove('editing')
@@ -331,7 +356,7 @@ document.onkeydown = (e) => {
     !e.target.closest?.('input,select,textarea,[contenteditable]')
   ) {
     e.preventDefault()
-    openPanel(false)
+    openPanel('systemTab')
     const keys = $('shortcuts')
     keys.open = true
     keys.querySelector('summary').focus({ preventScroll: true })
@@ -360,7 +385,7 @@ document.onkeydown = (e) => {
       $('wall').click()
       break
     case 'w':
-      openPanel(true, true)
+      openPanel('bgTab', true)
       break
     case 'o':
       $('setup').click()
@@ -392,16 +417,24 @@ window.addEventListener('pageshow', () => {
   tick(false)
   size()
 })
+const refreshLogs = initDiagnostics($, g, cfg)
+const stats = initSiteStats($)
 initLanguage($('language'), () => {
-  $('status').textContent = t('照片仅保存在当前浏览器，不会上传。')
+  refreshLogs()
+  stats?.render()
+  refreshInstall()
+  $('status').textContent = t('图片和视频仅保存在当前浏览器，不会上传。')
+  g.refreshSource()
   $('note').hidden = true
   render()
-  syncFullscreenButton()
   g.syncGallery()
   syncWake()
 })
+const refreshInstall = initInstall($, syncFullscreenButton)
 render()
 reveal()
 syncWake()
+$('startup').remove()
 g.start()
-transfers({ $, g, key, cfg, defaults, panel, sceneState, show })
+if (!document.documentElement.hasAttribute('data-remote'))
+  transfers({ $, g, key, cfg, defaults, panel, sceneState, show })

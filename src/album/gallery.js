@@ -1,6 +1,12 @@
+import { diagnostic, slideMetric } from '../diagnostics.js'
 import { t } from '../i18n.js'
-import { depthFor, dropDepth } from '../depth/cache.js'
-import { remember as readWrite } from './storage.js'
+import { dropDepth } from '../depth/cache.js'
+import { remember as readWrite, savePhotos } from './storage.js'
+import { createEntry, preparePhoto } from './prepare.js'
+import { playback } from './playback.js'
+import { photoSwipe } from './swipe.js'
+import { initSources, nasLibrary, remote } from './nas.js'
+import { filmstrip } from './strip.js'
 export function initGallery({
   $,
   key,
@@ -12,10 +18,11 @@ export function initGallery({
   forget,
   isPositioning,
   queueSample,
+  prepareScene,
   openPanel,
 }) {
-  const place = location.pathname,
-    remember = (action, blob) => readWrite(place, action, blob)
+  const place = location.pathname
+  const sourceKey = remote ? key + '.nas' : key
   let depth = null
   let transition = null
   let restored
@@ -25,13 +32,20 @@ export function initGallery({
     paper = null
   let crop
   const focusKey = key + '.focus.' + place,
-    albumKey = key + '.album.' + place
+    albumKey = sourceKey + '.album.' + place
 
   const clamp = (v) => Math.max(0, Math.min(100, v))
   const album = []
+  const player = playback(place, album, (item, img) => {
+    const [x, y] = getFocus(item.id)
+    prepareScene(img, photoCrop(img, x, y), x, y)
+  })
+  const strip = filmstrip($('strip'), album, selectPhoto, removePhoto, () => busy)
+  const cursorKey = sourceKey + '.cursor.' + place
   let active = -1,
     requested = -1,
     slideTimer = 0,
+    deadline = 0,
     revision = 0,
     grabbing = false,
     busy = false,
@@ -45,35 +59,44 @@ export function initGallery({
       prefs.period = saved.period
     if (typeof saved?.current === 'string') prefs.current = saved.current
     if (saved?.points && typeof saved.points === 'object') prefs.points = saved.points
+    prefs.current = JSON.parse(localStorage.getItem(cursorKey)) || prefs.current
   } catch {}
-  function saveAlbumState() {
+  function saveAlbumState(automatic = false) {
     prefs.current = album[active]?.id || ''
     try {
-      localStorage.setItem(albumKey, JSON.stringify(prefs))
+      // Automatic playback should not serialize thousands of focus points.
+      if (!automatic) localStorage.setItem(albumKey, JSON.stringify(prefs))
+      localStorage.setItem(cursorKey, JSON.stringify(prefs.current))
     } catch {}
+  }
+  function photoCrop(paper, focusX, focusY) {
+    const width = paper.videoWidth || paper.naturalWidth
+    const height = paper.videoHeight || paper.naturalHeight
+    const scale = Math.max(innerWidth / width, innerHeight / height)
+    const align = (focus, view, image) =>
+      image - view < 1 ? 50 : clamp((focus * image - 50 * view) / (image - view))
+    const px = align(focusX, innerWidth, width * scale)
+    const py = align(focusY, innerHeight, height * scale)
+    const iw = width * scale,
+      ih = height * scale
+    const left = ((iw - innerWidth) * px) / 100,
+      top = ((ih - innerHeight) * py) / 100
+    return {
+      position: px + '% ' + py + '%',
+      x: left / scale,
+      y: top / scale,
+      w: innerWidth / scale,
+      h: innerHeight / scale,
+      fx: clamp((((iw * focusX) / 100 - left) * 100) / innerWidth),
+      fy: clamp((((ih * focusY) / 100 - top) * 100) / innerHeight),
+    }
   }
   function positionPhoto() {
     const x = focusX + '%',
       y = focusY + '%'
-    if (paper?.naturalWidth && paper.naturalHeight) {
-      const scale = Math.max(innerWidth / paper.naturalWidth, innerHeight / paper.naturalHeight)
-      const align = (focus, view, image) =>
-        image - view < 1 ? 50 : clamp((focus * image - 50 * view) / (image - view))
-      const px = align(focusX, innerWidth, paper.naturalWidth * scale)
-      const py = align(focusY, innerHeight, paper.naturalHeight * scale)
-      paper.style.objectPosition = px + '% ' + py + '%'
-      const iw = paper.naturalWidth * scale,
-        ih = paper.naturalHeight * scale
-      const left = ((iw - innerWidth) * px) / 100,
-        top = ((ih - innerHeight) * py) / 100
-      crop = {
-        x: left / scale,
-        y: top / scale,
-        w: innerWidth / scale,
-        h: innerHeight / scale,
-        fx: clamp((((iw * focusX) / 100 - left) * 100) / innerWidth),
-        fy: clamp((((ih * focusY) / 100 - top) * 100) / innerHeight),
-      }
+    if (paper?.naturalWidth || paper?.videoWidth) {
+      crop = photoCrop(paper, focusX, focusY)
+      paper.style.objectPosition = crop.position
     }
     $('dot').style.left = x
     $('dot').style.top = y
@@ -89,10 +112,11 @@ export function initGallery({
       ? pair.map(clamp)
       : [50, 50]
   }
-  function planSlide(elapsed = 0) {
-    clearTimeout(slideTimer)
-    slideTimer = 0
+  function planSlide(continuing = false) {
+    pauseSlides()
+    if (!panel.open) strip.hide()
     if (
+      active < 0 ||
       !prefs.play ||
       album.length < 2 ||
       document.hidden ||
@@ -101,10 +125,16 @@ export function initGallery({
       isPositioning() ||
       panel.open ||
       document.activeElement === $('periodInput')
-    )
+    ) {
+      if (requested === active) player.plan(active, false)
       return
+    }
+    player.plan(active, true)
     const delay = prefs.period * prefs.unit * 1000
-    slideTimer = setTimeout(() => stepSlide(1, true), Math.max(delay * 0.5, delay - elapsed))
+    const now = performance.now()
+    // Correct up to 40ms of drift. Longer stalls restart the cadence.
+    deadline = continuing ? Math.max(deadline, now - 40) + delay : now + delay
+    slideTimer = setTimeout(() => stepSlide(1, true), deadline - now)
   }
   function syncGallery() {
     $('photoCount').textContent = active + 1 + ' / ' + album.length
@@ -114,56 +144,56 @@ export function initGallery({
     $('periodInput').value = prefs.period
     $('periodInput').max = 86400 / prefs.unit
     $('periodUnit').value = String(prefs.unit)
-    const strip = $('strip')
-    album.forEach((item, i) => {
-      item.button.setAttribute('aria-label', t('显示第 {0} 张', i + 1))
-      item.button.setAttribute('aria-pressed', String(active === i))
-    })
-    const selected = album[active]?.button
-    if (selected && strip.clientWidth) {
-      const x = selected.getBoundingClientRect().left - strip.getBoundingClientRect().left
-      if (x < 0 || x + selected.offsetWidth > strip.clientWidth)
-        strip.scrollLeft += x - (strip.clientWidth - selected.offsetWidth) / 2
-    }
-  }
-  function rebuildStrip() {
-    const strip = $('strip')
-    strip.replaceChildren()
-    album.forEach((item, i) => {
-      const btn = document.createElement('button'),
-        mini = document.createElement('img')
-      mini.alt = ''
-      mini.draggable = false
-      mini.loading = 'lazy'
-      mini.src = item.thumbURL
-      btn.append(mini)
-      btn.onclick = () => selectPhoto(i)
-      item.button = btn
-      strip.append(btn)
-    })
-    syncGallery()
+    strip.sync(active)
   }
   function pauseSlides() {
     clearTimeout(slideTimer)
+    player.stop()
   }
   function cancelPending() {
     ++revision
     requested = active
-    clearTimeout(slideTimer)
+    pauseSlides()
   }
+  let spareLayer
+  function recycle(layer) {
+    if (!layer) return
+    layer.remove()
+    player.detach(layer.querySelector('img, video'))
+    for (const animation of layer.getAnimations?.() || []) animation.cancel()
+    layer.replaceChildren()
+    layer.removeAttribute('style')
+    spareLayer = layer
+  }
+  function syncVideo() {
+    if (!showing?.video) return
+    if (document.hidden) paper.pause()
+    else if (paper.paused) {
+      const video = paper
+      video.play().catch((error) => {
+        if (paper === video && error.name === 'NotAllowedError')
+          show(t('点按屏幕播放视频'))
+      })
+    }
+  }
+  document.addEventListener('visibilitychange', syncVideo)
+  document.addEventListener('click', syncVideo)
+  document.addEventListener('keydown', syncVideo)
   function putOnScreen(img, automatic) {
     stopFade?.()
     const old = paper?.parentElement
     paper = img
-    const layer = document.createElement('div')
+    const layer = spareLayer || document.createElement('div')
+    spareLayer = null
     layer.className = 'wallpaper'
     layer.append(img)
-    img.alt = ''
+    if (!showing.video) img.alt = ''
     positionPhoto()
     $('bloom').before(layer)
+    syncVideo()
     // Leave the last image fully opaque below the incoming one, avoiding a dark flash.
     if (!old || reduce.matches || !img.animate) {
-      old?.remove()
+      recycle(old)
       return
     }
     const ms = automatic ? Math.min(1100, prefs.period * prefs.unit * 450) : 370
@@ -173,59 +203,82 @@ export function initGallery({
       if (stopFade !== done) return
       transition = null
       stopFade = null
-      old.remove()
       fade.cancel()
+      recycle(old)
     }
     stopFade = done
     fade.onfinish = done
   }
-  async function selectPhoto(index, automatic = false) {
+  let showing
+  async function selectPhoto(index, automatic = false, skips = 0) {
     if (!album.length || busy) return
-    const ticket = ++revision,
-      started = performance.now()
-    clearTimeout(slideTimer)
+    const start = performance.now()
+    const ticket = ++revision
+    pauseSlides()
     requested = (index + album.length) % album.length
     const item = album[requested]
-    if (requested === active && item.url === paper?.src) {
+    if (requested === active && item === showing) {
       planSlide()
       return
     }
-    const img = new Image()
+    if (!automatic) player.trim(new Set([showing, item]))
+    const cached = player.ready(item)
+    let frame
     try {
-      img.src = item.url
-      await img.decode()
-      if (!img.naturalWidth) throw Error()
+      frame = await player.get(item)
+      if (!automatic) await frame.depth
     } catch {
       if (ticket !== revision) return
-      if (automatic && active >= 0) {
+      diagnostic('slide-error', { index: requested + 1, automatic })
+      if ((automatic && active >= 0) || (remote && active < 0)) {
         const next = (requested + 1) % album.length
-        if (next !== active) return selectPhoto(next, true)
+        if (next !== active && (!remote || skips < Math.min(4, album.length - 1)))
+          return selectPhoto(next, automatic, skips + 1)
       }
-      requested = active
-      sayPhoto(t('图片无法显示，请换一张可读取的图片。'))
+      // Keep the last good frame and continue past a bad batch at the next interval.
+      if (!remote || !automatic) requested = active
+      sayPhoto(t('无法显示背景，请换一个文件。'))
       planSlide()
       return
     }
-    if (ticket !== revision) return
-    const map = await depthFor(item, img)
     if (ticket !== revision) return
     if (automatic && (!prefs.play || document.hidden || grabbing || isPositioning() || panel.open)) {
       requested = active
       planSlide()
       return
     }
-    depth = map
+    const ready = performance.now()
+    const { img } = frame
+    depth = frame.map
+    showing = item
+    if (!depth && automatic)
+      frame.depth.then((map) => {
+        if (map && paper === img && !depth) {
+          depth = map
+          queueSample()
+        }
+      })
     active = requested
     ;[focusX, focusY] = getFocus(item.id)
     putOnScreen(img, automatic)
-    $('thumb').src = item.url
+    $('thumb').src = frame.preview || img.src
     if (!hasPhoto) {
       hasPhoto = true
       render()
     } else size()
-    syncGallery()
-    saveAlbumState()
-    planSlide(automatic ? performance.now() - started : 0)
+    if (automatic) $('photoCount').textContent = active + 1 + ' / ' + album.length
+    else syncGallery()
+    saveAlbumState(automatic)
+    slideMetric(
+      active + 1,
+      automatic,
+      automatic ? Math.max(0, start - deadline) : 0,
+      ready - start,
+      performance.now() - ready,
+      frame,
+      cached,
+    )
+    planSlide(automatic)
   }
   function stepSlide(direction, automatic = false) {
     if (album.length > 1) return selectPhoto(requested + direction, automatic)
@@ -262,62 +315,26 @@ export function initGallery({
     $('status').textContent = msg
     if (!panel.open) show(msg)
   }
-  function createEntry(id, blob, thumb) {
-    const url = URL.createObjectURL(blob)
-    return { id, blob, thumb, url, thumbURL: thumb ? URL.createObjectURL(thumb) : url }
-  }
+  const removedIds = new Set()
   function releaseEntry(item) {
     dropDepth(item)
-    if (item.thumbURL !== item.url) URL.revokeObjectURL(item.thumbURL)
-    URL.revokeObjectURL(item.url)
+    removedIds.add(item.id)
     delete prefs.points[item.id]
     forget(item.id)
-  }
-  async function preparePhoto(blob, id) {
-    if (!/^image\/(jpeg|png|webp|avif|heic|heif)$/i.test(blob.type)) return null
-    const url = URL.createObjectURL(blob)
-    try {
-      const img = new Image()
-      img.src = url
-      await img.decode()
-      if (!img.naturalWidth || !img.naturalHeight) return null
-      // Only a small preview is needed in the strip. Preserve the original for display.
-      let thumb = null
-      try {
-        const canvas = document.createElement('canvas'),
-          edge = 128
-        canvas.width = canvas.height = edge
-        const side = Math.min(img.naturalWidth, img.naturalHeight)
-        canvas
-          .getContext('2d')
-          .drawImage(
-            img,
-            (img.naturalWidth - side) / 2,
-            (img.naturalHeight - side) / 2,
-            side,
-            side,
-            0,
-            0,
-            edge,
-            edge,
-          )
-        thumb = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
-      } catch {}
-      return createEntry(id, blob, thumb)
-    } catch {
-      return null
-    } finally {
-      URL.revokeObjectURL(url)
-    }
   }
   let writes = Promise.resolve(),
     writeVersion = 0
   function persistImages() {
     const ticket = ++writeVersion
-    const items = album.map(({ id, blob, thumb }) => ({ id, blob, thumb }))
+    const items = album.slice()
+    const removed = [...removedIds]
     writes = writes
-      .then(() => (items.length ? remember('put', { version: 2, items }) : remember('delete')))
+      .then(async () => {
+        await savePhotos(place, items, removed)
+        for (const id of removed) removedIds.delete(id)
+      })
       .catch(() => {
+        diagnostic('album-write-error')
         if (ticket === writeVersion)
           sayPhoto(
             items.length
@@ -329,17 +346,20 @@ export function initGallery({
   }
   function setBusy(value) {
     busy = value
-    for (const id of ['pick', 'addPhotos', 'replace', 'remove', 'prevPhoto', 'nextPhoto'])
-      $(id).disabled = busy
+    for (const id of ['pick', 'addPhotos', 'replace', 'prevPhoto', 'nextPhoto']) $(id).disabled = busy
+    strip.setBusy(busy)
   }
   async function restoreWallpaper() {
     try {
-      const saved = await remember('get')
+      const saved = await readWrite(place, 'get')
       if (!saved) return
-      if (saved.version === 2 && Array.isArray(saved.items)) {
-        for (const { id, blob, thumb } of saved.items) {
+      if (saved.version === 3 && Array.isArray(saved.items)) {
+        for (const item of saved.items)
+          if (typeof item?.id === 'string' && item.size > 0) album.push(item)
+      } else if (saved.version === 2 && Array.isArray(saved.items)) {
+        for (const { id, blob, thumb, display } of saved.items) {
           if (typeof id === 'string' && blob?.type?.startsWith('image/'))
-            album.push(createEntry(id, blob, thumb))
+            album.push(createEntry(id, blob, thumb, display))
         }
       } else if (saved.type) {
         const item = await preparePhoto(saved, 'legacy')
@@ -351,7 +371,7 @@ export function initGallery({
           } catch {}
       }
       if (!album.length) return
-      rebuildStrip()
+      if (saved.version !== 3) persistImages()
       const start = Math.max(
         0,
         album.findIndex((item) => item.id === prefs.current),
@@ -362,61 +382,87 @@ export function initGallery({
   let itemNo = 0
   async function importFiles(files, replace = false) {
     await restored
-    if (!files.length || busy) return
+    if (remote || !files.length || busy) return
     cancelPending()
     setBusy(true)
     const additions = []
+    const target = replace && active >= 0 ? active : album.length
+    let added = 0
     try {
       for (const [i, file] of files.entries()) {
         if (files.length > 1) $('status').textContent = t('正在读取 ') + (i + 1) + ' / ' + files.length
-        const item = await preparePhoto(file, Date.now().toString(36) + '-' + ++itemNo)
-        if (item) additions.push(item)
+        const item = await preparePhoto(file, Date.now().toString(36) + '-' + ++itemNo, files.length > 3)
+        if (!item) continue
+        additions.push(item)
+        added++
+        // Checkpoint large appends so completed batches can release their files.
+        // A replacement stays atomic with the removal of its old record.
+        if (!replace && additions.length === 64 && i + 1 < files.length) {
+          album.push(...additions.splice(0))
+          await persistImages()
+        }
       }
     } finally {
       setBusy(false)
     }
-    if (!additions.length) {
-      sayPhoto(t('无法读取图片，请选择 JPG、PNG、WebP 或 AVIF。'))
+    if (!added) {
+      sayPhoto(t('无法读取，请选择图片或浏览器能播放的 MP4、WebM 视频。'))
       planSlide()
       return
     }
     const replacing = replace && active >= 0
-    const target = replacing ? active : album.length
-    const removed = album.splice(target, replacing ? 1 : 0, ...additions)
-    rebuildStrip()
+    const removed = album.splice(replacing ? target : album.length, replacing ? 1 : 0, ...additions)
     await selectPhoto(target)
     removed.forEach(releaseEntry)
     saveAlbumState()
-    const skipped = files.length - additions.length
-    if (skipped) sayPhoto(t('已添加 {0} 张，跳过 {1} 个无法读取的文件。', additions.length, skipped))
+    const skipped = files.length - added
+    if (skipped) sayPhoto(t('已添加 {0} 项，跳过 {1} 个无法读取的文件。', added, skipped))
     else {
-      $('status').textContent = t('照片仅保存在当前浏览器，不会上传。')
+      $('status').textContent = t('图片和视频仅保存在当前浏览器，不会上传。')
     }
     await persistImages()
   }
-  $('remove').onclick = async () => {
-    if (busy || active < 0) return
+  async function removePhoto(idx) {
+    if (remote || busy || !album[idx]) return
     cancelPending()
-    const idx = active,
-      old = album.splice(idx, 1)[0]
-    active = requested = -1
-    rebuildStrip()
-    if (album.length) await selectPhoto(idx % album.length)
-    else {
-      stopFade?.()
-      paper?.parentElement?.remove()
-      depth = null
-      paper = null
-      hasPhoto = false
-      $('thumb').removeAttribute('src')
-      focusX = focusY = 50
-      render()
-      planSlide()
-    }
+    const [old] = album.splice(idx, 1)
+    // Start the local write before decoding the replacement or switching sources.
     releaseEntry(old)
+    $('status').textContent = t('图片和视频仅保存在当前浏览器，不会上传。')
+    const saved = persistImages()
+    const changePhoto = active === idx || active < 0
+    active = requested = changePhoto ? -1 : active - Number(idx < active)
+    syncGallery()
+    if (!changePhoto) planSlide()
+    else if (album.length) await selectPhoto(idx % album.length)
+    else clearWallpaper()
     saveAlbumState()
-    $('status').textContent = t('照片仅保存在当前浏览器，不会上传。')
-    await persistImages()
+    await saved
+  }
+  function clearWallpaper() {
+    stopFade?.()
+    player.trim(new Set())
+    recycle(paper?.parentElement)
+    showing = null
+    depth = null
+    paper = null
+    hasPhoto = false
+    $('thumb').removeAttribute('src')
+    focusX = focusY = 50
+    render()
+    planSlide()
+  }
+  async function replaceLibrary(ids, edge) {
+    cancelPending()
+    const current = showing?.id || prefs.current
+    const start = ids.indexOf(current)
+    album.length = 0
+    for (const id of ids)
+      album.push(id === showing?.id && edge === showing.edge ? showing : { id, nas: true, edge })
+    active = requested = showing ? start : -1
+    if (active < 0 && showing) clearWallpaper()
+    syncGallery()
+    if (ids.length) await selectPhoto(Math.max(0, start))
   }
   function pickFiles(replace) {
     const field = $('upload')
@@ -467,7 +513,7 @@ export function initGallery({
   document.ondragover = (e) => {
     if (!Array.from(e.dataTransfer.types).includes('Files')) return
     e.preventDefault()
-    if (isPositioning()) {
+    if (remote || isPositioning()) {
       e.dataTransfer.dropEffect = 'none'
       return
     }
@@ -480,8 +526,8 @@ export function initGallery({
   document.ondrop = (e) => {
     e.preventDefault()
     document.body.classList.remove('drag')
-    if (!isPositioning() && e.dataTransfer.files.length) {
-      if (panel.open) openPanel(true)
+    if (!remote && !isPositioning() && e.dataTransfer.files.length) {
+      if (panel.open) openPanel('bgTab')
       importFiles([...e.dataTransfer.files])
     }
   }
@@ -489,19 +535,36 @@ export function initGallery({
   reduce.addEventListener?.('change', () => {
     if (reduce.matches) stopFade?.()
   })
+  const library = remote ? nasLibrary($, replaceLibrary, () => hasPhoto) : null
+  function refreshSource() {
+    if (!remote) return
+    $('status').textContent = t('NAS 原片只读，设置保存在当前浏览器。')
+    library.draw()
+  }
   function start() {
-    restored = restoreWallpaper()
+    initSources($, async () => {
+      if (busy) return true
+      await writes
+      return busy
+    })
+    refreshSource()
+    restored = remote ? library.start() : restoreWallpaper()
   }
   return {
+    get frameCount() {
+      return player.count
+    },
     get ready() {
       return restored
     },
     flushed: () => writes,
+    refreshSource,
     preparePhoto,
     setBusy,
     start,
     album,
     albumKey,
+    cursorKey,
     prefs,
     pauseSlides,
     positionPhoto,
@@ -509,6 +572,11 @@ export function initGallery({
     cancelPending,
     syncGallery,
     stepSlide,
+    swiping: photoSwipe(
+      $('stage'),
+      () => album.length > 1 && !busy && !panel.open && !isPositioning(),
+      stepSlide,
+    ),
     get transition() {
       return transition
     },
@@ -526,6 +594,9 @@ export function initGallery({
     },
     get active() {
       return active
+    },
+    get isVideo() {
+      return !!showing?.video
     },
     get hasPhoto() {
       return hasPhoto

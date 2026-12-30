@@ -81,6 +81,7 @@ export class Weather {
     this.w = w
     this.h = h
     this.mode = mode
+    this.strength = strength
     this.scale = clamp((options.particleSize ?? 100) / 100, 0.5, 2)
     this.pane?.configure(w, h, q, strength, this.scale)
     this.terrain = options.terrain
@@ -284,7 +285,7 @@ export class Weather {
       if (mix === 1) this.transition = null
       this.renderer.draw(
         [this.back, this.front],
-        this.weight * mix * clamp(scene.strength / 100),
+        this.weight * mix * clamp(this.strength / 100),
         mx,
         my,
         crop,
@@ -413,8 +414,8 @@ export class Weather {
       this.weight *
         (this.transition ? progress(this.transition) : clamp(this.time * 2.45)) *
         (this.mode === 'leaf'
-          ? clamp(scene.strength / 24)
-          : clamp(scene.strength / 20) * clamp(0.24 + scene.strength * 0.011)),
+          ? clamp(this.strength / 24)
+          : clamp(this.strength / 20) * clamp(0.24 + this.strength * 0.011)),
       mx,
       my,
       crop,

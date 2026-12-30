@@ -42,7 +42,7 @@ const path = require('node:path')
       const change = Date.now()
       await p.evaluate(() => {
         document.getElementById('autoPhoto').click()
-        document.querySelector('#strip button').click()
+        document.querySelector('#strip button[aria-pressed]').click()
       })
       await p.waitForFunction(
         () => document.getElementById('photoCount').textContent === '1 / 5' && framesLog.length,

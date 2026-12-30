@@ -99,12 +99,15 @@ test('per-image moisture and frost survive backup; missing V5.4 fields receive d
     quality: 1,
     prefs: { period: 10, unit: 1, current: 'a', play: false, points: {} },
     items: ['a', 'b'].map((id) => ({ id, blob: new Blob([id], { type: 'image/png' }) })),
-    scenes: { a: { preset: 'frost', dew: 0, frostCover: 79, wipe: false }, b: { preset: 'air' } },
+    scenes: {
+      a: { preset: 'frost', calibrated: true, dew: 0, frostCover: 79, wipe: false },
+      b: { preset: 'air' },
+    },
   }
   const { items, scenes } = await unpack(await pack(record), {})
   const [a, b] = items.map((i) => scenes[i.id])
   assert.deepEqual([a.preset, a.dew, a.frostCover, a.wipe], ['frost', 0, 79, false])
-  assert.deepEqual([b.preset, b.dew, b.frostCover, b.wipe], ['air', 72, 85, true])
+  assert.deepEqual([b.preset, b.dew, b.frostCover, b.wipe], ['air', 50, 50, true])
   record.scenes.a.dew = 105
   await assert.rejects(unpack(await pack(record), {}))
 })

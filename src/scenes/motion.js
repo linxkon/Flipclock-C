@@ -1,4 +1,5 @@
 import { t } from '../i18n.js'
+import { weatherParameters } from './weatherSettings.js'
 import { FrameBudget } from './budget.js'
 import { releaseHerbarium } from '../environment/herbarium.js'
 import { Evolution, ease } from '../climate/evolution.js'
@@ -128,7 +129,8 @@ export function makeMotion({
       weather.renderer.resolution(budget.level)
       report()
     }
-    if (cfg.plates && !rects) rects = tiles.map(({ el }) => el.getBoundingClientRect())
+    const plates = cfg.clockVisible && cfg.plates
+    if (plates && !rects) rects = tiles.map(({ el }) => el.getBoundingClientRect())
     const crop = cameraCrop(innerWidth, innerHeight, weather.stats, margin, mouseX, mouseY, zoom)
     clouds.draw(
       sky,
@@ -139,7 +141,7 @@ export function makeMotion({
       innerWidth,
       innerHeight,
       tier,
-      scene.strength,
+      weather.strength,
       progress(g.transition),
     )
     if (weather.outgoing) {
@@ -160,14 +162,14 @@ export function makeMotion({
       if (weather.weight >= 1 || old.renderer.layers[0] !== weather.renderer.layers[0]) endBlend()
       else {
         try {
-          old.frame(dt, t, scene, cfg.plates, mouseX, mouseY, zoom, rects)
+          old.frame(dt, t, scene, plates, mouseX, mouseY, zoom, rects)
         } catch (error) {
           console.warn('Weather transition ended early', error)
           endBlend()
         }
       }
     }
-    weather.frame(dt, t, scene, cfg.plates, mouseX, mouseY, zoom, rects)
+    weather.frame(dt, t, scene, plates, mouseX, mouseY, zoom, rects)
     glass.paint(weather, mouseX, mouseY, zoom)
     if (!blending && !weather.transition) budget.sample(t, performance.now() - start)
   })
@@ -219,7 +221,7 @@ export function makeMotion({
     budget.pause()
     const { mode, quality, stats, look, enhanceGlass } = options()
     const s = currentScene(),
-      enabled = g.hasPhoto && mode !== 'still' && !reduce.matches && s.strength > 0
+      enabled = g.hasPhoto && mode !== 'still' && !reduce.matches && s.strength !== 0
     const live = enabled && !document.hidden,
       par = enabled && s.parallax && mouseCap.matches
     if (!par || !live) {
@@ -292,24 +294,25 @@ export function makeMotion({
       $('cycleHint').textContent =
         (field === 'rain' ? t('当前为细雨') : t('当前为晴光')) + t('，约每 90 秒循环一次。')
     else $('cycleHint').textContent = t('约每 90 秒循环一次，从所选天气开始。')
-    weather.configure(field, quality, stats, g.paper, live, s.strength, {
+    const { strength, particleSize, cover } = weatherParameters(field, s)
+    weather.configure(field, quality, stats, g.paper, live, strength, {
       transition: newPhoto ? g.transition : null,
       terrain,
       shift: relief.shift,
       level: budget.level,
       underFront: !!weather.outgoing && !weather.outgoing.renderer.views[1].parked,
-      particleSize: s.particleSize,
+      particleSize,
       shade: look.shade * 100,
       margin,
     })
     if (field !== 'leaf' && weather.outgoing?.mode !== 'leaf') releaseHerbarium()
     report()
     glass.configure(
-      g.hasPhoto && cfg.plates
+      g.hasPhoto && cfg.clockVisible && cfg.plates
         ? {
             wipe: s.wipe,
             mode: field,
-            cover: field === 'fog' ? s.dew : s.frostCover,
+            cover,
             transition: g.transition,
             paper: g.paper,
             stats,
@@ -320,7 +323,7 @@ export function makeMotion({
             vignette: look.vignette,
             enhanceGlass: enabled && enhanceGlass,
             blur: cfg.blur,
-            strength: s.strength,
+            strength,
             margin,
           }
         : null,
@@ -341,6 +344,7 @@ export function makeMotion({
   document.addEventListener(
     'pointermove',
     (e) => {
+      if (g.swiping()) return
       illuminate(e)
       if (!field || panel.open || options().positioning || e.target.closest?.('#tools,dialog')) {
         weather.release()
@@ -373,6 +377,12 @@ export function makeMotion({
   mouseCap.addEventListener?.('change', refreshStage)
 
   document.addEventListener('pointerdown', (e) => {
+    if (g.swiping()) {
+      glass.leave()
+      glass.film.end()
+      weather.release()
+      return
+    }
     illuminate(e)
     weather.release()
     if (

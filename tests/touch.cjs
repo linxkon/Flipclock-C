@@ -85,9 +85,57 @@ const assert = require('node:assert/strict')
     await tap('#close')
     await p.reload()
     assert(!(await p.isChecked('#weatherEnabled')))
+    await tap('#wall')
+    await p.setInputFiles('#upload', [
+      'example/pic/晨雾.jpg',
+      'example/pic/落雪.jpg',
+      'example/pic/秋叶.jpg',
+    ])
+    const photo = (n) =>
+      p.waitForFunction((n) => document.querySelector('#photoCount').textContent === n + ' / 3', n)
+    await photo(1)
+    if (await p.isChecked('#autoPhoto')) await tap('#autoPhoto')
+    const drag = async (dx, dy = 0, cancel = false) => {
+      const send = (type, progress) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints:
+            progress == null
+              ? []
+              : dx.map((x, id) => ({
+                  id,
+                  x: 150 + 60 * id + x * progress,
+                  y: 200 + 50 * id + dy * progress,
+                })),
+        })
+      await send('touchStart', 0)
+      await send('touchMove', 0.5)
+      await send('touchMove', 1)
+      await send(cancel ? 'touchCancel' : 'touchEnd')
+    }
+    await drag([-110, -110])
+    await tap('#close')
+    await edit()
+    await drag([-110, -110])
+    await tap('#cancelPosition')
+    await drag([-110])
+    await drag([-110, 110])
+    await drag([-110, 0])
+    await drag([-110, -110], 160)
+    await drag([-10, -10])
+    await drag([-110, -110, -110])
+    await drag([-110, -110], 0, true)
+    await p.waitForTimeout(250)
+    assert.equal(await p.textContent('#photoCount'), '1 / 3')
+    await drag([-110, -110])
+    await photo(2)
+    await drag([110, 110])
+    await photo(1)
+    await drag([110, 110])
+    await photo(3)
     assert.deepEqual(errors, [])
     console.log(
-      'Touch lock, interrupted gesture, cancel, commit, hidden page and settings persistence OK',
+      'Two-finger navigation, touch lock, interrupted gesture, cancel, commit, hidden page and settings persistence OK',
     )
   } finally {
     await browser.close()

@@ -61,19 +61,19 @@ const assert = require('node:assert/strict')
     await page.click('#exportAlbum')
     const backup = await (await download).path()
     if (process.env.PREVIOUS) await page.goto(pathToFileURL(file).href)
-    else await click('remove')
-    await page.waitForFunction(() => document.querySelectorAll('#strip button').length < 2)
+    else await page.evaluate(() => document.querySelector('#strip [aria-pressed=true] + .removePhoto').click())
+    await page.waitForFunction(() => document.querySelectorAll('#strip button[aria-pressed]').length < 2)
     await page.setInputFiles('#restoreFile', {
       name: 'bad.flipclock',
       mimeType: 'application/octet-stream',
       buffer: Buffer.from('invalid'),
     })
     await page.waitForFunction(() => document.getElementById('status').textContent.includes('失败'))
-    const previous = await page.locator('#strip button').count()
+    const previous = await page.locator('#strip button[aria-pressed]').count()
     page.once('dialog', (d) => d.dismiss())
     await page.setInputFiles('#restoreFile', backup)
     await page.waitForFunction(() => document.getElementById('status').textContent.includes('取消'))
-    assert.equal(await page.locator('#strip button').count(), previous)
+    assert.equal(await page.locator('#strip button[aria-pressed]').count(), previous)
     page.once('dialog', (d) => d.accept())
     await Promise.all([page.waitForEvent('load'), page.setInputFiles('#restoreFile', backup)])
     await visible()

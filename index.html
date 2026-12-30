@@ -4,13 +4,47 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
-    <title>折时 · 翻页时钟 V5.9</title>
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="折时" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>折时 · 翻页时钟 V5.10</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23242425'/%3E%3Cpath fill='white' d='M7 9l6-3v20H9V11l-2 1zm10 0 6-3v20h-4V11l-2 1z'/%3E%3Cpath stroke='black' d='M0 16h32'/%3E%3C/svg%3E"
     />
+    <style>
+      #startup {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: #000;
+        pointer-events: none;
+      }
+      #startup i {
+        width: 28px;
+        height: 38px;
+        border-radius: 5px;
+        background: linear-gradient(#999 47%, #111 48% 52%, #ddd 53%);
+        animation: flip-load 1.2s ease-in-out infinite;
+      }
+      #startup i:nth-child(2) { animation-delay: .12s }
+      #startup i:nth-child(3) { animation-delay: .24s }
+      @keyframes flip-load {
+        0%, 60%, 100% { transform: rotateX(0); opacity: .45 }
+        30% { transform: rotateX(180deg); opacity: 1 }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #startup i { animation: none }
+      }
+    </style>
   </head>
   <body>
+    <div id="startup" role="status" aria-label="正在加载"><i></i><i></i><i></i></div>
     <!-- Single-stroke silhouettes designed on a 114 × 200 grid. -->
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -93,23 +127,18 @@
         <svg viewBox="0 0 24 24"><path id="corners" d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" /></svg>
       </button>
     </nav>
-    <dialog id="panel" aria-label="时钟、背景与天气设置">
+    <dialog id="panel" aria-label="时钟、背景与天气及系统设置">
       <header>
         <div class="seg" role="group" aria-label="设置分类">
           <button id="clockTab">时钟</button>
           <button id="bgTab">背景与天气</button>
+          <button id="systemTab">系统设置</button>
         </div>
         <button id="close" aria-label="完成">
           <svg viewBox="0 0 24 24"><path d="m5 12 4 4 10-10" /></svg>
         </button>
       </header>
       <section id="timePage">
-        <div class="row">
-          语言
-          <div class="seg" role="group" aria-label="语言" id="language">
-            <button lang="zh-CN">中文</button><button lang="en">English</button>
-          </div>
-        </div>
         <div class="row">
           底板样式
           <div class="seg" role="group" aria-label="底板样式">
@@ -165,31 +194,30 @@
         </div>
         <label class="row">屏幕常亮<input id="wake" type="checkbox" role="switch" /></label>
         <small id="wakeHint" role="status"></small>
-        <details id="shortcuts">
-          <summary>快捷键说明<small>按 ? 查看</small></summary>
-          <div class="keys">
-            <span>时钟设置</span><kbd>O</kbd>
-            <span>背景与天气</span><kbd>B</kbd>
-            <span>天气选项</span><kbd>W</kbd>
-            <span>上一张 / 下一张</span><span><kbd>←</kbd> <kbd>→</kbd></span>
-            <span>全屏切换</span><kbd>F</kbd>
-            <span>12 / 24 小时制</span><kbd>H</kbd>
-            <span>显示或隐藏秒数</span><kbd>S</kbd>
-            <span>显示或隐藏日期</span><kbd>D</kbd>
-            <span>预览翻页</span><kbd>P</kbd>
-            <span>快捷键说明</span><kbd>?</kbd>
-            <span>关闭设置</span><kbd>Esc</kbd>
-          </div>
-          <small>浏览时可用。编辑位置时，用方向键移动 1 像素，按住 Shift 每次移动 10 像素。Enter 保存，Esc 取消。</small>
-        </details>
+        <label class="row">时钟显示<input id="clockVisible" type="checkbox" role="switch" /></label>
         <button id="reset" class="secondary">重置时钟设置</button>
       </section>
       <section id="photoPage" hidden>
+        <div id="sources" class="seg" hidden>
+          <button id="localSource">本地相册</button><button id="nasSource">NAS 相册</button>
+        </div>
+        <div id="nasOptions" hidden>
+          <details id="nasFolders">
+            <summary>选择相册<small id="nasCount"></small></summary>
+            <div id="folderTree"></div>
+            <button class="secondary" id="applyFolders">应用选择</button>
+          </details>
+          <div class="row">
+            <label class="loop">随机播放<input type="checkbox" role="switch" id="shuffle" /></label>
+            <a href="/admin" target="_blank" rel="noopener">相册管理 ↗</a>
+          </div>
+          <small id="nasMessage" role="status"></small>
+        </div>
         <input
           type="file"
           multiple
           id="upload"
-          accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
+          accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,video/mp4,video/webm,.mp4,.webm"
           hidden
         />
         <button id="pick">
@@ -198,16 +226,17 @@
             <circle cx="9" cy="10" r="1.6" />
             <path d="m4 19 4-4 3 3 4-5 5 5m-2-16v7m-3.5-3.5h7" />
           </svg>
-          <span>选择一张或多张图片</span><small>也可以把图片一起拖到这里</small>
+          <span>选择图片或视频</span><small>可多选或拖入，视频支持 MP4、WebM</small>
         </button>
         <div id="edits" hidden>
           <div id="film">
-            <div id="strip" role="group" aria-label="背景图片列表"></div>
-            <button id="addPhotos" title="添加图片" aria-label="添加图片">
+            <div id="strip" role="group" aria-label="背景列表"></div>
+            <button id="addPhotos" title="添加图片或视频" aria-label="添加图片或视频">
               <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
             </button>
           </div>
           <div id="multi" hidden>
+            <small class="touchHint">双指左滑看下一张，右滑看上一张。单指可与天气互动。</small>
             <div class="row">
               <div class="pager">
                 <button id="prevPhoto" aria-label="上一张" title="上一张 (←)">
@@ -243,15 +272,14 @@
           </div>
 
           <details id="photoAdjust">
-            <summary>照片调整<small>更换、移除与焦点</small></summary>
+            <summary>背景调整<small>更换与焦点</small></summary>
             <div id="well">
               <div id="focusBox" tabindex="0" role="group" aria-label="点击或使用方向键调整背景焦点">
                 <img id="thumb" draggable="false" alt="背景预览" /><i id="dot"></i>
               </div>
             </div>
             <div class="actions">
-              <small>点按图片调整焦点</small><button id="replace">更换</button
-              ><button id="remove">移除</button>
+              <small>点按预览调整焦点</small><button id="replace">更换</button>
             </div>
             <label class="range"
               ><span class="lab">背景压暗<output id="shadeValue"></output></span
@@ -263,6 +291,7 @@
             /></label>
           </details>
         </div>
+        <small id="videoHint" hidden>视频静音循环，天气效果仅适用于照片。</small>
         <label class="row" id="weatherGroup">
           <span>显示天气<small id="weatherHint">所有照片</small></span>
           <input
@@ -343,16 +372,75 @@
           <small id="resolutionHint"></small>
         </div>
         <details id="backupPanel">
-          <summary>备份与恢复<small>原图与全部设置</small></summary>
+          <summary>备份与恢复<small>原文件与全部设置</small></summary>
           <div class="seg"><button id="exportAlbum">导出备份</button><button id="importAlbum">恢复备份</button></div>
           <input type="file" id="restoreFile" accept=".flipclock" hidden />
           <div class="row" id="previousRow" hidden>
             <select id="previousAlbum" aria-label="同一浏览器中的旧相册"></select>
             <button id="loadPrevious">从旧版恢复</button>
           </div>
-          <small>备份包含原图，请妥善保管。恢复前会先校验并询问是否替换。</small>
+          <small>备份包含原文件，请妥善保管。恢复前会先校验并询问是否替换。</small>
         </details>
-        <small id="status" role="status">照片仅保存在当前浏览器，不会上传。</small>
+        <small id="status" role="status">图片和视频仅保存在当前浏览器，不会上传。</small>
+      </section>
+      <section id="systemPage" hidden>
+        <div class="row">
+          语言
+          <div class="seg" role="group" aria-label="语言" id="language">
+            <button lang="zh-CN">中文</button><button lang="en">English</button>
+          </div>
+        </div>
+        <button id="installApp" class="secondary" aria-controls="installHelp"></button>
+        <div id="installHelp" hidden>
+          <small id="installHint" role="status"></small>
+          <small>主屏幕应用可能有独立存储。已有相册请先导出备份。</small>
+        </div>
+        <label class="row">记录调试日志<input id="debugLogging" type="checkbox" role="switch" /></label>
+        <div id="logActions" hidden>
+          <small>记录设备、播放性能与异常，不含照片和文件名。仅在手动确认后上传。</small>
+          <small id="logCount"></small>
+          <div class="seg">
+            <button id="uploadLogs">上传日志</button>
+            <button id="exportLogs">导出日志</button>
+            <button id="clearLogs">清空日志</button>
+          </div>
+          <small id="logStatus" role="status"></small>
+        </div>
+        <details id="shortcuts">
+          <summary>快捷键说明<small>按 ? 查看</small></summary>
+          <div class="keys">
+            <span>时钟设置</span><kbd>O</kbd>
+            <span>背景与天气</span><kbd>B</kbd>
+            <span>天气选项</span><kbd>W</kbd>
+            <span>上一张 / 下一张</span><span><kbd>←</kbd> <kbd>→</kbd></span>
+            <span id="fullLabel">全屏切换</span><kbd id="fullKey">F</kbd>
+            <span>12 / 24 小时制</span><kbd>H</kbd>
+            <span>显示或隐藏秒数</span><kbd>S</kbd>
+            <span>显示或隐藏日期</span><kbd>D</kbd>
+            <span>预览翻页</span><kbd>P</kbd>
+            <span>快捷键说明</span><kbd>?</kbd>
+            <span>关闭设置</span><kbd>Esc</kbd>
+          </div>
+          <small>双指左滑看下一张，右滑看上一张。单指可与天气互动。</small>
+          <small>浏览时可用。编辑位置时，用方向键移动 1 像素，按住 Shift 每次移动 10 像素。Enter 保存，Esc 取消。</small>
+        </details>
+        <details id="releaseNotes" open>
+          <summary>版本说明<small id="appVersion"></small></summary>
+          <ul>
+            <li>支持本地 MP4 和 WebM 视频，静音循环播放，自动铺满屏幕。</li>
+            <li>照片和视频可以按同一间隔轮播，淡入切换。天气仅用于照片。</li>
+            <li>相册会保存视频和缩略图，备份也包含原始视频。</li>
+          </ul>
+        </details>
+        <details id="siteInfo" hidden>
+          <summary>站点信息<small>全站累计</small></summary>
+          <dl>
+            <dt>访客数量</dt><dd id="siteVisitors">—</dd>
+            <dt>访问次数</dt><dd id="siteVisits">—</dd>
+            <dt>使用总时长</dt><dd id="siteDuration">—</dd>
+          </dl>
+          <small id="statsError" role="status" hidden>统计暂时不可用，稍后自动重试。</small>
+        </details>
       </section>
     </dialog>
     <div id="positionBar" tabindex="-1" role="group" aria-label="编辑时钟位置" hidden>

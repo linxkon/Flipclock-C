@@ -1,5 +1,53 @@
 const english = {
-  '折时 · 翻页时钟 V5.9': 'Zheshi · Flip Clock V5.9',
+  本地相册: 'Local album',
+  'NAS 相册': 'NAS album',
+  选择相册: 'Choose albums',
+  全部照片: 'All photos',
+  随机播放: 'Shuffle',
+  '相册管理 ↗': 'Manage ↗',
+  应用选择: 'Apply selection',
+  '正在连接 NAS…': 'Connecting to NAS…',
+  '正在扫描照片…': 'Scanning photos…',
+  '没有找到照片，请检查相册目录和权限。': 'No photos found. Check the folder and permissions.',
+  '连接失败，稍后自动重试。': 'Connection failed. Retrying shortly.',
+  '所选相册没有照片，请重新选择。': 'No photos in the selected albums. Choose again.',
+  '正在准备照片…': 'Preparing photo…',
+  '展开或收起 {0}': 'Expand or collapse {0}',
+  '已选 {0} / {1}': '{0} of {1}',
+  'NAS 原片只读，设置保存在当前浏览器。': 'NAS originals are read-only. Settings stay in this browser.',
+  '安装为 PWA 应用': 'Install as a PWA',
+  '已安装为 PWA 应用': 'PWA installed',
+  '主屏幕应用可能有独立存储。已有相册请先导出备份。':
+    'The installed app may use separate storage. Export your album first.',
+  '请通过 HTTPS 打开折时网站，再从系统设置安装。':
+    'Open the FlipClock website over HTTPS, then install from System settings.',
+  '在 Safari 点「共享」→「添加到主屏幕」。如有「作为网页 App 打开」，请开启它，再点「添加」。从主屏幕打开即可。':
+    'In Safari, tap Share → Add to Home Screen. Enable Open as Web App if shown, tap Add, then open the app from your Home Screen.',
+  '在 Chrome 菜单中选择「添加到主屏幕」→「安装」。':
+    'In Chrome, open the menu and choose Add to Home screen → Install.',
+  '在 Safari 的「文件」菜单中选择「添加到程序坞」。': 'In Safari, choose File → Add to Dock.',
+  '在 Chrome 或 Edge 中点击地址栏的安装图标，或在菜单中查找「安装应用」。若已安装，请从应用列表打开。':
+    'In Chrome or Edge, use the install icon in the address bar or find Install app in the menu. If already installed, open it from your apps.',
+  '双指左滑看下一张，右滑看上一张。单指可与天气互动。':
+    'Swipe left with two fingers for the next photo, right for the previous one. Use one finger for weather effects.',
+  记录调试日志: 'Record debug logs',
+  '记录设备、播放性能与异常，不含照片和文件名。仅在手动确认后上传。':
+    'Device details, playback performance and errors only. No photos or filenames. Uploads require confirmation.',
+  上传日志: 'Upload',
+  导出日志: 'Export',
+  清空日志: 'Clear',
+  '本机已记录 {0} 条，最多保留 1500 条。': 'Local entries: {0} of 1500.',
+  '存储不可用，日志仅在本页保留。': 'Storage unavailable. Logs are kept in this tab only.',
+  '清空本机调试日志？': 'Clear local debug logs?',
+  '本机日志已清空。': 'Local logs cleared.',
+  '已请求下载日志。': 'Log download requested.',
+  '将本机调试日志发送至 flipclock.chucc.cn？服务器最多保留 14 天。':
+    'Send debug logs to flipclock.chucc.cn for up to 14 days?',
+  '正在上传日志…': 'Uploading logs…',
+  '上传成功，日志编号 {0}': 'Uploaded. Log ID: {0}',
+  '上传失败，日志仍在本机。可稍后重试或导出。':
+    'Upload failed. Logs are still available locally. Retry or export them.',
+  '折时 · 翻页时钟 V5.10': 'Zheshi · Flip Clock V5.10',
   时钟操作: 'Clock controls',
   显示秒数: 'Show seconds',
   '显示或隐藏秒数 (S)': 'Toggle seconds (S)',
@@ -9,7 +57,24 @@ const english = {
   '时钟设置 (O)': 'Clock settings (O)',
   全屏: 'Fullscreen',
   '全屏 (F)': 'Fullscreen (F)',
-  '时钟、背景与天气设置': 'Clock, background and weather settings',
+  '时钟、背景与天气及系统设置': 'Clock, background, weather and system settings',
+  系统设置: 'System',
+  站点信息: 'Site information',
+  全站累计: 'All time',
+  访客数量: 'Visitors',
+  访问次数: 'Visits',
+  使用总时长: 'Total time',
+  '统计暂时不可用，稍后自动重试。': 'Statistics unavailable. Retrying shortly.',
+  '{0} 小时 {1} 分 {2} 秒': '{0}h {1}m {2}s',
+  '{0} 分 {1} 秒': '{0}m {1}s',
+  '{0} 秒': '{0}s',
+  版本说明: 'Release notes',
+  '支持本地 MP4 和 WebM 视频，静音循环播放，自动铺满屏幕。':
+    'Local MP4 and WebM videos loop silently and fill the screen.',
+  '照片和视频可以按同一间隔轮播，淡入切换。天气仅用于照片。':
+    'Photos and videos crossfade on the same schedule. Weather applies to photos only.',
+  '相册会保存视频和缩略图，备份也包含原始视频。':
+    'The album saves videos and thumbnails. Backups include the original videos.',
   设置分类: 'Settings categories',
   时钟: 'Clock',
   完成: 'Done',
@@ -33,6 +98,7 @@ const english = {
   '预览翻页 (P)': 'Preview flip (P)',
   预览翻页: 'Preview flip',
   屏幕常亮: 'Keep screen on',
+  时钟显示: 'Show clock',
   快捷键说明: 'Keyboard shortcuts',
   '按 ? 查看': 'Press ?',
   天气选项: 'Weather options',
@@ -45,10 +111,15 @@ const english = {
   '浏览时可用。编辑位置时，用方向键移动 1 像素，按住 Shift 每次移动 10 像素。Enter 保存，Esc 取消。':
     'These shortcuts work while viewing the clock. When editing its position, use the arrow keys to move 1 pixel or hold Shift to move 10. Press Enter to save or Esc to cancel.',
   重置时钟设置: 'Reset clock settings',
-  选择一张或多张图片: 'Choose one or more photos',
-  也可以把图片一起拖到这里: 'Or drag and drop photos here',
-  背景图片列表: 'Background photos',
-  添加图片: 'Add photos',
+  '显示第 {0} 个视频': 'Show video {0}',
+  '移除第 {0} 个视频': 'Remove video {0}',
+  点按屏幕播放视频: 'Tap to play the video',
+  '视频静音循环，天气效果仅适用于照片。':
+    'Videos loop silently. Weather applies to photos only.',
+  选择图片或视频: 'Choose photos or videos',
+  '可多选或拖入，视频支持 MP4、WebM': 'Select or drop files here · MP4 & WebM',
+  背景列表: 'Backgrounds',
+  添加图片或视频: 'Add photos or videos',
   上一张: 'Previous photo',
   '上一张 (←)': 'Previous photo (←)',
   下一张: 'Next photo',
@@ -59,13 +130,14 @@ const english = {
   秒: 'sec',
   分钟: 'min',
   小时: 'hr',
-  照片调整: 'Adjust photo',
-  '更换、移除与焦点': 'Replace, remove or focus',
+  背景调整: 'Adjust background',
+  更换与焦点: 'Replace or focus',
   点击或使用方向键调整背景焦点: 'Click or use the arrow keys to set the focal point',
   背景预览: 'Background preview',
-  点按图片调整焦点: 'Tap to set focus',
+  点按预览调整焦点: 'Tap to set focus',
   更换: 'Replace',
-  移除: 'Remove',
+  '移除第 {0} 张': 'Remove photo {0}',
+  正在加载: 'Loading',
   背景压暗: 'Dim background',
   背景虚化: 'Blur background',
   显示天气: 'Show weather',
@@ -101,14 +173,14 @@ const english = {
   精细: 'High',
   自适应天气分辨率: 'Adaptive weather resolution',
   备份与恢复: 'Backup & restore',
-  原图与全部设置: 'Photos and settings',
+  原文件与全部设置: 'Original files and settings',
   导出备份: 'Export backup',
   恢复备份: 'Restore backup',
   同一浏览器中的旧相册: 'Older albums in this browser',
   从旧版恢复: 'Import old album',
-  '备份包含原图，请妥善保管。恢复前会先校验并询问是否替换。':
-    'Keep backups safe. They contain your original photos. You’ll be asked to confirm after the backup is verified.',
-  '照片仅保存在当前浏览器，不会上传。': 'Photos stay in this browser and are never uploaded.',
+  '备份包含原文件，请妥善保管。恢复前会先校验并询问是否替换。':
+    'Keep backups safe. They contain your original files. You’ll be asked to confirm after the backup is verified.',
+  '图片和视频仅保存在当前浏览器，不会上传。': 'Photos and videos stay in this browser and are never uploaded.',
   编辑时钟位置: 'Edit clock position',
   拖动时钟调整位置: 'Drag the clock to move it',
   快速定位: 'Quick placement',
@@ -205,27 +277,27 @@ const english = {
   右下: 'Bottom right',
   自定义: 'Custom',
   'Canvas 2D 兼容模式': 'Canvas 2D compatibility mode',
-  '图片无法显示，请换一张可读取的图片。': 'Can’t display this photo. Try another image.',
+  '无法显示背景，请换一个文件。': 'Can’t display this background. Try another file.',
   '浏览器未能保存图库，当前页面仍可播放。':
     'The album couldn’t be saved. Playback will continue on this page.',
   '背景已移除，未能清除浏览器里的副本。':
     'Background removed, but the browser copy couldn’t be deleted.',
   正在读取: 'Reading',
-  '无法读取图片，请选择 JPG、PNG、WebP 或 AVIF。':
-    'Can’t read the image. Choose JPG, PNG, WebP or AVIF.',
-  '操作失败，请检查备份格式、照片和浏览器存储空间。':
-    'Check the backup format, photos and available browser storage.',
-  '正在打包照片与设置…': 'Packing photos and settings…',
+  '无法读取，请选择图片或浏览器能播放的 MP4、WebM 视频。':
+    'Choose an image or an MP4 or WebM video your browser can play.',
+  '操作失败，请检查备份格式、文件和浏览器存储空间。':
+    'Check the backup format, files and available browser storage.',
+  '正在打包文件与设置…': 'Packing files and settings…',
   '正在校验备份…': 'Verifying backup…',
-  正在检查照片: 'Checking photo',
+  正在检查文件: 'Checking file',
   '已取消恢复。': 'Restore canceled.',
   语言: 'Language',
   '显示第 {0} 张': 'Show photo {0}',
-  '已添加 {0} 张，跳过 {1} 个无法读取的文件。': 'Photos added: {0}. Unreadable files skipped: {1}.',
-  '已请求下载备份，含 {0} 张原图。请妥善保管。':
-    'Backup download requested. Original photos: {0}. Keep the file safe.',
-  '将用备份中的 {0} 张照片和设置替换当前相册（{1} 张）及全局设置。建议先导出当前备份。继续恢复？':
-    'Replace your current album ({1} photos) and global settings with the backup ({0} photos and settings)? Export a backup first to keep your current album.',
+  '已添加 {0} 项，跳过 {1} 个无法读取的文件。': 'Items added: {0}. Unreadable files skipped: {1}.',
+  '已请求下载备份，含 {0} 个原文件。请妥善保管。':
+    'Backup download requested. Original files: {0}. Keep the file safe.',
+  '将用备份中的 {0} 个文件和设置替换当前相册（{1} 项）及全局设置。建议先导出当前备份。继续恢复？':
+    'Replace your current album ({1} items) and global settings with the backup ({0} files and settings)? Export a backup first to keep your current album.',
 }
 
 const storageKey = 'zheshi.language'

@@ -2,6 +2,7 @@ import { t } from '../i18n.js'
 import { durations, paintTurn, hinge } from './flip.js'
 const englishDate = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip }) {
+  const pageTitle = document.title
   let timer,
     deadline = 0
   const pad = (n) => String(n).padStart(2, '0')
@@ -94,7 +95,7 @@ export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip
     draw(started)
   }
   function replayFlip() {
-    if (reduce.matches || document.hidden) return
+    if (!cfg.clockVisible || reduce.matches || document.hidden) return
     // Keep the actual time visible during a manual demonstration.
     const started = performance.now()
     for (const t of tiles) change(t, t.value, true, true, started)
@@ -102,6 +103,11 @@ export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip
   function tick(animate = true) {
     clearTimeout(timer)
     onMotionChange()
+    if (!cfg.clockVisible) {
+      for (const tile of tiles) tile.finish?.()
+      document.title = t(pageTitle)
+      return
+    }
     const now = new Date(),
       h = now.getHours(),
       m = pad(now.getMinutes()),
@@ -139,7 +145,7 @@ export function initClock({ $, clock, tiles, cfg, reduce, onMotionChange, onFlip
       $(id).disabled = reduce.matches
       $(id).setAttribute('aria-pressed', String(cfg.tempo === i))
     })
-    $('replay').disabled = reduce.matches
+    $('replay').disabled = !cfg.clockVisible || reduce.matches
     $('speedHint').textContent = reduce.matches
       ? t('系统已开启减少动态效果')
       : durations[cfg.tempo] + t(' 毫秒')

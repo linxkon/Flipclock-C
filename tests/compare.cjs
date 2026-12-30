@@ -104,7 +104,7 @@ async function metrics(p, png) {
     })
     const results = []
     for (let i = 1; i <= 5; i++) {
-      await p.evaluate((i) => document.querySelectorAll('#strip button')[i - 1].click(), i)
+      await p.evaluate((i) => document.querySelectorAll('#strip button[aria-pressed]')[i - 1].click(), i)
       await p.waitForFunction(
         (i) => document.getElementById('photoCount').textContent === i + ' / 5',
         i,
@@ -157,7 +157,7 @@ async function metrics(p, png) {
     // The grassland has two similarly bright openings. A single CSS pixel
     // used to swap the light direction and toggle shafts on portrait screens.
     if (process.env.PORTRAIT && !process.env.BENCH && !process.env.OFF) {
-      await p.evaluate(() => document.querySelector('#strip button').click())
+      await p.evaluate(() => document.querySelector('#strip button[aria-pressed]').click())
       await p.waitForFunction(
         () => document.querySelector('#photoCount').textContent === '1 / 5',
         null,

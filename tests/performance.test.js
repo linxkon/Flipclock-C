@@ -134,14 +134,14 @@ test('minute clock sleeps until the boundary, flips on time and skips missed tur
         }
       },
     )
-    mock('document', { hidden: false, createElement: node })
+    mock('document', { hidden: false, title: 'FlipClock', createElement: node })
     mock('requestAnimationFrame', () => 1)
     mock('cancelAnimationFrame', () => {})
     mock('setTimeout', (f, ms) => (timer = { f, ms }))
     mock('clearTimeout', () => (timer = null))
-    const cfg = { h24: true, tempo: 1, seconds: false }
+    const cfg = { h24: true, tempo: 1, seconds: false, clockVisible: true }
     const tiles = [0, 1, 2].map(() => ({ el: node(), upper: node(), lower: node() }))
-    const { tick } = initClock({
+    const { tick, replayFlip } = initClock({
       clock: node(),
       tiles,
       cfg,
@@ -167,6 +167,18 @@ test('minute clock sleeps until the boundary, flips on time and skips missed tur
     assert.equal(timer.ms, 1000)
     now += timer.ms
     timer.f()
+    assert.equal(flips, 2)
+    cfg.clockVisible = false
+    tick(false)
+    replayFlip()
+    assert.equal(timer, null)
+    assert.equal(document.title, 'FlipClock')
+    assert.equal(flips, 2)
+    now += 10000
+    cfg.clockVisible = true
+    tick(false)
+    assert.equal(tiles[2].value, String(new real(now).getSeconds()).padStart(2, '0'))
+    assert.equal(timer.ms, 1000)
     assert.equal(flips, 2)
     document.hidden = true
     tick(false)

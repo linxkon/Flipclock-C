@@ -129,7 +129,10 @@ const { chromium } = require('playwright'),
     await centered()
     await setMode('leaf')
     await centered()
-    assert.equal(await len('#panel header .seg button'), 2)
+    assert.deepEqual(
+      await p.locator('#panel header .seg button').evaluateAll((tabs) => tabs.map((tab) => tab.id)),
+      ['clockTab', 'bgTab', 'systemTab'],
+    )
     assert.equal(await len('#timePage .seg[aria-label="底板样式"] button'), 2)
     await press('w')
     assert(await p.isVisible('#photoPage #presets'))
@@ -211,11 +214,33 @@ const { chromium } = require('playwright'),
     assert(await p.isVisible('#calendar'))
     await press('o')
     for (let s of ['#swift', '#normal', '#slow', '#replay']) await click(s)
+    assert(await p.isChecked('#clockVisible'))
+    await p.uncheck('#clockVisible')
+    assert(!(await p.isVisible('#clock')))
+    assert(!(await p.isVisible('#calendar')))
+    assert(await p.isVisible('.wallpaper'))
+    assert.equal(await len('.groundGlass'), 0)
+    assert(await p.isDisabled('#editPosition'))
+    await p.check('#clockVisible')
+    assert(await p.isVisible('#calendar'))
+    await plateCheck()
+    const separators = () =>
+      p.locator('.tile').evaluateAll((tiles) =>
+        tiles.filter((tile) => {
+          const style = getComputedStyle(tile, '::before')
+          return style.content !== 'none' && style.borderRadius === '50%'
+        }).length,
+      )
     await click('#clear')
+    assert.equal(await separators(), 2)
+    await click('#seconds')
+    assert.equal(await separators(), 1)
+    await click('#seconds')
     assert.equal(await p.isVisible('#tintRow'), false)
     assert.equal(await len('.groundGlass'), 0)
     assert.equal(await p.isVisible('#plateGlass'), false)
     await click('#frost')
+    assert.equal(await separators(), 0)
     assert(await p.isVisible('#tintRow'))
     await plateCheck()
     await click('#bgTab')
@@ -269,7 +294,7 @@ const { chromium } = require('playwright'),
     await p.waitForFunction(
       () =>
         document.querySelector('#photoCount').textContent === '1 / 2' &&
-        document.querySelectorAll('#strip button').length === 2,
+        document.querySelectorAll('#strip button[aria-pressed]').length === 2,
     )
     assert(await p.isVisible('#interval'))
     await click('#autoPhoto')
@@ -312,7 +337,7 @@ const { chromium } = require('playwright'),
     assert.equal(await p.locator('#positionName').textContent(), '自定义')
     const restored = await p.locator('.tile').first().boundingBox()
     assert(Math.abs(restored.x - end.x) < 2 && Math.abs(restored.y - end.y) < 2)
-    console.log('two tabs, centering, switching and restore OK')
+    console.log('three tabs, centering, switching and restore OK')
     const draws = () => p.evaluate(() => window.weatherDraws)
     async function checkPaused(reason) {
       const start = await draws()
@@ -415,9 +440,9 @@ const { chromium } = require('playwright'),
     }
     await press('b')
     await click('#photoAdjust summary')
-    await click('#remove')
+    await click('#strip [aria-pressed="true"] + .removePhoto')
     await wait(450)
-    await click('#remove')
+    await click('#strip [aria-pressed="true"] + .removePhoto')
     await p.waitForSelector('body:not(.photo)', { state: 'attached' })
     await wait(300)
     assert.equal(await len('.groundGlass'), 0)

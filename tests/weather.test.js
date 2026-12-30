@@ -15,12 +15,12 @@ test('V5.8 scheduler, original flipping and reviewed glass styling retain byte s
   const art = clock.subarray(clock.indexOf('  const pad'), clock.indexOf('  function tick'))
   assert.equal(
     createHash('sha256').update(art).digest('hex'),
-    'b50be245d622705f66f28e48641f7390cfa5637446c2d478692c1512ebfd671b',
+    '77438d0170e784c9d9ddd6d982f5a9f3131878f8741cf15b4f2ce6f3ff7d70cc',
   )
   const expected = {
-    'clock/clock.js': 'ab0815c0249800f2132da0caf1713af22f9381f3fad4c10386dc09e8b58f01bb',
+    'clock/clock.js': '07a25bb1d634ffcc9d9bc1c061ff71d675e901564a413111f87cc98bfcbe9e11',
     'clock/flip.js': '8ac5ea20482d86203de0197c09dd966283f802ba91a310daf15ad2cca6051f20',
-    'styles/clock.css': 'be313cfef5fcdfdaef9bbc50d21b466eced0123d51ce91eb1fb08cdac23d8986',
+    'styles/clock.css': 'ca86fd94fe874f20843aa89311e8154c1976c869284f93851faa882469f31f29',
   }
   for (const [name, hash] of Object.entries(expected)) {
     const bytes = readFileSync(new URL('../src/' + name, import.meta.url))
